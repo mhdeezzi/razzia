@@ -1,8 +1,8 @@
 // Ce que Razzia affichera en foot, et le prono mis en avant.
 //
-// Affichage : Premier League, LaLiga, Ligue 1, Ligue des Champions ; la Serie A seulement quand un grand club joue
-// (Juventus, Inter, Milan, Napoli, Roma, Atalanta, Como) ; pas de Bundesliga. Les autres championnats restent dans les données
-// (forces des clubs croisés en Ligue des Champions) mais ne sont jamais affichés.
+// Affichage : Premier League, LaLiga, Ligue 1, Ligue des Champions, Ligue Europa, Bundesliga ; la Serie A seulement quand un grand club joue
+// (Juventus, Inter, Milan, Napoli, Roma, Atalanta, Como). Les autres championnats restent dans les données
+// (forces des clubs croisés en coupe d'Europe) mais ne sont jamais affichés.
 //
 // Prono mis en avant : la double chance du favori (ou sa victoire à domicile). Un combiné ne la remplace que s'il est
 // vraiment sûr ET qu'il rapporte vraiment plus : au moins 3 points au-dessus du seuil de sûreté, et au moins 6 points de
@@ -12,7 +12,7 @@
 // chance + plus de 1,5 but.
 
 export const BIG_ITALY = new Set([9885, 8636, 8564, 9875, 8686, 8524, 10171]); // Juventus, Inter, Milan, Napoli, Roma, Atalanta, Como
-export const SHOWN_LEAGUES = new Set([47, 87, 53, 42, 55, 54]);
+export const SHOWN_LEAGUES = new Set([47, 87, 53, 42, 73, 55, 54]);
 
 export function shown(m: { lg: number; home: { id: number }; away: { id: number } }): boolean {
   if (!SHOWN_LEAGUES.has(m.lg)) return false;
