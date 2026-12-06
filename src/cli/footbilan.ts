@@ -28,6 +28,7 @@ function firstPick(s: any, won: (id: string) => boolean, sc: [number, number]): 
 }
 
 const dir = process.argv[2] ?? 'foot';
+const OUTAGE = ['2026-12-01', '2026-12-07'];
 const y = new Date().getUTCFullYear(), m = new Date().getUTCMonth();
 const season = m >= 6 ? `${y}/${y + 1}` : `${y - 1}/${y}`;
 const score = new Map<string, [number, number]>();
@@ -52,6 +53,8 @@ for (const f of existsSync(join(dir, 'sims')) ? readdirSync(join(dir, 'sims')) :
   if (!sc) continue;
   // Seule la simulation faite avant le coup d'envoi compte.
   if (Date.parse(s.meta.builtAt) > Date.parse(s.start)) continue;
+  // Panne FotMob (1er au 6 décembre 2026) : simulations faites sans données à jour ni compositions, pas comptées.
+  if (s.start >= OUTAGE[0] && s.start < OUTAGE[1]) continue;
   const won = (id: string) => marketById.get(id)!.win(Math.min(sc[0], 10), Math.min(sc[1], 10));
   rows.push({
     id: s.id, lg: s.lg, start: s.start, home: s.home.name, away: s.away.name, score: sc, tier: s.tier,
