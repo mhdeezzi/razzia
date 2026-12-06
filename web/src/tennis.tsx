@@ -2,7 +2,7 @@
 // par point), mêmes principes que la NBA : vainqueur ou « Un set », pile ou face, Razzia assuré.
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowLeft, CaretRight, PawPrint, HouseLine, HouseSimple, ListBullets, Mountains, Coins, ShieldCheck, SquaresFour, TennisBall, TrendDown, TrendUp, Trophy, WarningCircle, X } from '@phosphor-icons/react';
-import { Callout, Empty, Link, PageHero, ProgressLine, Ring, Segmented, SimProgress, useEntryState } from './ui.tsx';
+import { Callout, Empty, FicheMarble, Link, PageHero, ProgressLine, Ring, Segmented, SimProgress, useEntryState } from './ui.tsx';
 import { marbleVars, PickOdds, PickTabs } from './results.tsx';
 import { playerColors, SideColors } from './flags.ts';
 import { MoneyFlow } from './money.tsx';
@@ -895,6 +895,8 @@ function TennisResults({ r }: { r: TennisResult }) {
   const cats = useMemo(() => buildTennisCategories(r), [r]);
   const cols = useMemo(() => playerColors(r.home.ioc, r.away.ioc), [r]);
   return (
+    // Ronds de la fiche : marbre à la couleur de l'en-tête (joueur à domicile).
+    <FicheMarble.Provider value={cols.home}>
     <SideColors.Provider value={cols}>
     <div className="results team-marble" style={marbleVars(cols, favOf(r).side === 'home')}>
       <div className="res-head">
@@ -957,6 +959,7 @@ function TennisResults({ r }: { r: TennisResult }) {
       </p>
     </div>
     </SideColors.Provider>
+    </FicheMarble.Provider>
   );
 }
 

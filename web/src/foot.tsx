@@ -3,7 +3,7 @@
 // pronostic mis en avant, un combiné rattaché, Razzia assuré (vert), risqué (orange), pile ou face (rouge).
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ArrowLeft, CaretRight, Check, Coins, ListBullets, ShieldCheck, SoccerBall, SquaresFour, WarningCircle } from '@phosphor-icons/react';
-import { Callout, Empty, glow, Link, PageHero, Ring, Segmented, SimProgress, TeamMark, useEntryState } from './ui.tsx';
+import { Callout, Empty, FicheMarble, glow, Link, PageHero, Ring, Segmented, SimProgress, TeamMark, useEntryState } from './ui.tsx';
 import { marbleVars, PickTabs } from './results.tsx';
 import { footCategories } from './footpicks.ts';
 import { SideColors } from './flags.ts';
@@ -670,7 +670,8 @@ export function FootMatchPage({ id }: { id: string }) {
       </Link>
       {state.status !== 'loading' && <FootHero id={id} r={result} />}
       {state.status === 'loading' && <span className="sk sk-hero" aria-busy="true" />}
-      {result && <FootResults r={result} />}
+      {/* Ronds de la fiche : marbre à la couleur de l'en-tête (équipe à domicile). */}
+      {result && <FicheMarble.Provider value={colorOf(result.home.id)}><FootResults r={result} /></FicheMarble.Provider>}
       {(state.status === 'queued' || state.status === 'running') && (
         <SimProgress
           queued={state.status === 'queued'}
