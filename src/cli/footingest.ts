@@ -14,7 +14,7 @@ const log = (...a: unknown[]) => console.log(new Date().toISOString().slice(11, 
 const todo: Array<Parameters<typeof match>[0]> = [];
 for (const L of LEAGUES.filter((l) => (onlyMain ? l.main : onlyOthers ? !l.main : true))) {
   const first = await fixtures(L.id, `${new Date().getUTCFullYear()}/${new Date().getUTCFullYear() + 1}`).catch(() => undefined);
-  const seasons = (first?.seasons ?? []).filter((s) => Number(s.slice(0, 4)) >= (L.main ? from : Math.max(from, 2023)));
+  const seasons = (first?.seasons ?? []).filter((s) => Number(s.slice(0, 4)) >= (L.main ? from : Math.max(from, L.since ?? 2023)));
   for (const s of seasons) {
     const fx = await fixtures(L.id, s, s === seasons[0]);
     const done = fx.matches.filter((m) => m.finished && !m.cancelled);

@@ -1,5 +1,5 @@
 // Briques partagées : navigation, pastille d'équipe, onglets à curseur glissant, anneau de probabilité, compteur animé.
-import { startTransition, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { createContext, startTransition, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { CalendarBlank, Check } from '@phosphor-icons/react';
 import { teamColor, teamLogo, type Team } from './data.ts';
 import { WarpBg } from './shaders.tsx';
@@ -221,16 +221,16 @@ export function CountUp({ value, format, duration = 1100 }: { value: number; for
   return <span ref={ref}>{format(0)}</span>;
 }
 
-/** Anneau de probabilité (0 à 1) qui se remplit à l'affichage : toujours bleu. */
-/**
- * Anneau de probabilité. Avec `marble` (couleur d'une équipe), l'arc est le marbre animé de l'en-tête de la fiche, à la
- * couleur de cette équipe, au lieu du dégradé bleu.
- */
-// Essai : rond bleu mat d'avant à la place du marbre animé. Remettre à true pour retrouver le marbre.
-const RING_MARBLE = false;
+/** Couleur unique du marbre de l'en-tête d'une fiche : tous les ronds de la fiche la reprennent. */
+export const FicheMarble = createContext<string | undefined>(undefined);
 
-export function Ring({ value, tone = 'blue', label, format, marble: m1, marble2 }: { value: number; tone?: 'blue' | 'rose'; label?: string; format: (v: number) => string; marble?: string; marble2?: string }) {
-  const marble = RING_MARBLE ? m1 : undefined;
+/**
+ * Anneau de probabilité (0 à 1) qui se remplit à l'affichage. Dans une fiche, l'arc est le marbre animé de l'en-tête, à
+ * sa couleur (FicheMarble) ; ailleurs, à la couleur `marble` donnée, sinon le dégradé bleu. Bouts de l'arc carrés.
+ */
+export function Ring({ value, tone = 'blue', label, format, marble: m1, marble2: m2 }: { value: number; tone?: 'blue' | 'rose'; label?: string; format: (v: number) => string; marble?: string; marble2?: string }) {
+  const fiche = useContext(FicheMarble);
+  const marble = fiche ?? m1, marble2 = fiche ? undefined : m2;
   const r = 44;
   const c = 2 * Math.PI * r;
   const [shown, setShown] = useState(reduced() ? value : 0);

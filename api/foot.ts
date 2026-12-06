@@ -6,6 +6,8 @@
 //   POST /api/foot {id} | {ids}     -> lance une simulation (ou toute une journée en un passage), renvoie {status, req}
 //   GET  /api/foot?id=[&req=]       -> {status:'done', result} | {status:'queued'|'running'|'failed'|'none'}
 //   GET  /api/foot?req=             -> état d'un passage « toute la journée »
+import { createHash } from 'node:crypto';
+
 const REPO = process.env.GH_REPO ?? 'mhdeezzi/razzia';
 const WORKFLOW = 'simulate-foot.yml';
 const TOKEN = (process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN ?? process.env.GH_PAT ?? '').trim();
@@ -23,13 +25,23 @@ const noStore = { 'Cache-Control': 'no-store' };
 const bad = (msg: string, status = 400) => Response.json({ error: msg }, { status, headers: noStore });
 const okId = (id: unknown) => /^\d{5,12}$/.test(String(id ?? ''));
 
+// Signature x-mas exigée par FotMob depuis décembre 2026 (même calcul que src/foot/fmsign.ts, qui sait aussi relire
+// de nouvelles clés : ici, une signature refusée laisse simplement le programme sans score en direct).
+const FM = { foo: 'production:edf0a35fc44505537e6c0141bc19582a03ffb240', buildTime: '1796391363542', secret: 'b0373f4d0743707732472d658ccc12ff7577eca80b90710e21b9b814883c99ea' };
+function xmas(path: string): string {
+  const body = { url: path, code: Date.now(), foo: FM.foo, buildTime: FM.buildTime };
+  const signature = createHash('md5').update(JSON.stringify(body) + FM.secret).digest('hex').toUpperCase();
+  return Buffer.from(JSON.stringify({ body, signature })).toString('base64');
+}
+
 /** Scores du jour chez FotMob (hier, aujourd'hui) : état, score, minute. Sans réponse, le programme garde son état. */
 async function live(): Promise<Map<string, { state: 'pre' | 'in' | 'post'; score: [number, number]; minute?: string }>> {
   const out = new Map<string, { state: 'pre' | 'in' | 'post'; score: [number, number]; minute?: string }>();
   const days = [-1, 0].map((k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10).replaceAll('-', ''));
   await Promise.all(days.map(async (d) => {
     try {
-      const r = await fetch(`https://www.fotmob.com/api/data/matches?date=${d}`, { headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15', Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+      const path = `/api/data/matches?date=${d}`;
+      const r = await fetch(`https://www.fotmob.com${path}`, { headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15', Accept: 'application/json', 'x-mas': xmas(path) }, signal: AbortSignal.timeout(8000) });
       if (!r.ok) return;
       for (const l of (await r.json()).leagues ?? [])
         for (const m of l.matches ?? []) {

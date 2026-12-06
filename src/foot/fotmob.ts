@@ -3,13 +3,13 @@
 // ~250 Ko, la fiche ~15 Ko). Rien de tout ça n'est affiché sur le site tant que le moteur n'est pas validé.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fotmobFetch } from './fmsign.ts';
 
 export const FOOT_DIR = join(import.meta.dirname, '..', '..', 'data', 'cache', 'foot');
-const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
 
 /** Compétitions suivies. `main` : les 5 grands championnats et les coupes d'Europe ; les autres servent à noter les
  * clubs qu'on retrouve en Ligue des Champions (Benfica, PSV, Celtic…). */
-export const LEAGUES: Array<{ id: number; key: string; name: string; main: boolean; cup?: boolean }> = [
+export const LEAGUES: Array<{ id: number; key: string; name: string; main: boolean; cup?: boolean; since?: number }> = [
   { id: 47, key: 'ENG', name: 'Premier League', main: true },
   { id: 87, key: 'ESP', name: 'LaLiga', main: true },
   { id: 55, key: 'ITA', name: 'Serie A', main: true },
@@ -28,6 +28,16 @@ export const LEAGUES: Array<{ id: number; key: string; name: string; main: boole
   { id: 135, key: 'GRE', name: 'Super League grecque', main: false },
   { id: 46, key: 'DEN', name: 'Superligaen', main: false },
   { id: 59, key: 'NOR', name: 'Eliteserien', main: false },
+  // Championnats des petits clubs de la Ligue Europa (Lech, Jagiellonia, Dinamo Zagreb, Ferencváros, Hapoel Beer-Sheva,
+  // Omonia, Levski, Celje, Ararat) : deux saisons suffisent pour les situer.
+  { id: 196, key: 'POL', name: 'Ekstraklasa', main: false, since: 2025 },
+  { id: 252, key: 'CRO', name: 'HNL', main: false, since: 2025 },
+  { id: 212, key: 'HUN', name: 'NB I', main: false, since: 2025 },
+  { id: 127, key: 'ISR', name: "Ligat ha'Al", main: false, since: 2025 },
+  { id: 136, key: 'CYP', name: 'Championnat chypriote', main: false, since: 2025 },
+  { id: 270, key: 'BUL', name: 'Championnat bulgare', main: false, since: 2025 },
+  { id: 173, key: 'SVN', name: 'PrvaLiga', main: false, since: 2025 },
+  { id: 118, key: 'ARM', name: 'Championnat arménien', main: false, since: 2025 },
 ];
 
 /** Coupes dont on ne garde que le calendrier (dates des matchs, pour les jours de repos et l'enchaînement des matchs). */
@@ -40,7 +50,7 @@ async function getJson(url: string): Promise<any> {
     last = Date.now() + wait;
     if (wait) await new Promise((r) => setTimeout(r, wait));
     try {
-      const r = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: AbortSignal.timeout(30_000) });
+      const r = await fotmobFetch(url, 30_000);
       if (r.ok) return await r.json();
       if (r.status === 404) return undefined;
       if (attempt >= 4) throw new Error(`FotMob ${r.status} ${url}`);

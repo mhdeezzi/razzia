@@ -7,6 +7,7 @@
 import type { FootTimeline, Side } from './foot.ts';
 import type { NbaState } from './nba.ts';
 import type { TennisState } from './tennis.ts';
+import { fotmobFetch } from '../foot/fmsign.ts';
 
 const UA = { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15', Accept: 'application/json' };
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports';
@@ -25,7 +26,7 @@ export async function getJson<T>(url: string, ttlMs: number, tries = 2): Promise
     let err: unknown;
     for (let i = 0; i < tries; i++) {
       try {
-        const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(8000) });
+        const r = url.startsWith('https://www.fotmob.com/') ? await fotmobFetch(url, 8000) : await fetch(url, { headers: UA, signal: AbortSignal.timeout(8000) });
         if (!r.ok) throw new Error(`${new URL(url).host} : ${r.status}`);
         const v = await r.json();
         cache.set(url, { at: Date.now(), v });

@@ -7,7 +7,7 @@ import {
 } from './data.ts';
 import { Results } from './results.tsx';
 import { BookOdds } from './books.tsx';
-import { Empty, glow, Link, SimProgress, TeamMark } from './ui.tsx';
+import { Empty, FicheMarble, glow, Link, SimProgress, TeamMark } from './ui.tsx';
 import { WarpBg } from './shaders.tsx';
 import { toast } from './toast.tsx';
 import { usePrices } from './useodds.ts';
@@ -96,7 +96,8 @@ function Match({ g, injuries, prices }: { g: Game; injuries: Record<string, Inju
   const current: Tab = tab ?? 'sim';
 
   return (
-    <>
+    // Ronds de la fiche : marbre à la couleur de l'en-tête (équipe à domicile).
+    <FicheMarble.Provider value={glow(teamColor(g.home))}>
       <Hero g={g} />
       <div className="tabs-row" role="tablist">
         <button role="tab" aria-selected={current === 'apercu'} className={`tab-big${current === 'apercu' ? ' is-on' : ''}`} onClick={() => setTab('apercu')}>
@@ -111,7 +112,7 @@ function Match({ g, injuries, prices }: { g: Game; injuries: Record<string, Inju
       <div className="tab-panel" key={current}>
         {current === 'apercu' ? <Overview g={g} injuries={injuries} prices={prices} /> : <SimPanel g={g} {...sim} />}
       </div>
-    </>
+    </FicheMarble.Provider>
   );
 }
 
