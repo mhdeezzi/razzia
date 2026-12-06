@@ -31,9 +31,19 @@ const dir = process.argv[2] ?? 'foot';
 const y = new Date().getUTCFullYear(), m = new Date().getUTCMonth();
 const season = m >= 6 ? `${y}/${y + 1}` : `${y - 1}/${y}`;
 const score = new Map<string, [number, number]>();
+// Scores déjà connus (bilan précédent) : un score final ne change plus, et une panne de FotMob ne doit pas vider le
+// bilan (c'est ce qui s'est passé début décembre 2026, quand leur API s'est mise à exiger une signature).
+const prevFile = join(dir, 'bilan.json');
+const prev = existsSync(prevFile) ? JSON.parse(readFileSync(prevFile, 'utf8')) : { rows: [] };
+for (const r of prev.rows ?? []) if (r.id && r.score) score.set(r.id, r.score);
+let failed = 0;
 for (const lg of SHOWN_LEAGUES) {
-  const fx = await fixtures(lg, season, true).catch(() => undefined);
+  const fx = await fixtures(lg, season, true).catch((e) => { failed++; console.error(`calendrier ${lg} illisible : ${(e as Error).message}`); return undefined; });
   for (const f of fx?.matches ?? []) if (f.finished && !f.cancelled && f.score) score.set(f.id, f.score);
+}
+if (failed === SHOWN_LEAGUES.size) {
+  console.error('FotMob injoignable : bilan laissé tel quel.');
+  process.exit(1);
 }
 const rows = [];
 for (const f of existsSync(join(dir, 'sims')) ? readdirSync(join(dir, 'sims')) : []) {

@@ -1,7 +1,12 @@
-// Rapprochement conservateur des noms : aucun rapprochement sur le seul dernier mot d'un club.
+// Rapprochement prudent des noms. Foot : FotMob, Flashscore et The Odds API n'écrivent pas les clubs pareil
+// (« Newcastle United » / « Newcastle », « Milan » / « AC Milan », « Atlético Madrid » / « Atl. Madrid ») ; on accepte un
+// nom contenu dans l'autre, mots dans l'ordre, abréviations courtes comprises, s'il partage au moins un vrai nom (pas
+// seulement « United », « Real »…) et jamais entre équipes première, femmes ou jeunes. Le match entier n'est reconnu
+// que si les deux équipes le sont, à la même date : deux clubs voisins (Paris FC, PSG) ne se confondent donc pas.
 import type { Sport } from '../stats/catalog.ts';
 
-const words = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(/\s+/).filter(Boolean);
+const translit = (s: string) => s.replace(/[øØ]/g, 'o').replace(/[æÆ]/g, 'ae').replace(/ß/g, 'ss').replace(/[łŁ]/g, 'l').replace(/[đĐ]/g, 'd').replace(/ı/g, 'i');
+const words = (s: string) => translit(s).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(/\s+/).filter(Boolean);
 const norm = (s: string) => words(s).join(' ');
 
 const NBA: Record<string, string[]> = {
@@ -18,12 +23,44 @@ const nbaNames = new Map(Object.entries(NBA).flatMap(([tri, names]) => [tri, ...
 const footballAliases: Record<string, string> = {
   psg: 'paris saint germain', 'paris sg': 'paris saint germain',
   'man utd': 'manchester united', 'manchester utd': 'manchester united', 'man city': 'manchester city',
-  inter: 'inter milan', internazionale: 'inter milan', 'internazionale milano': 'inter milan',
+  // « Internazionale » et non « Inter Milan » : « Milan » seul ne doit pas s'y retrouver.
+  inter: 'internazionale', 'inter milan': 'internazionale', 'internazionale milano': 'internazionale',
+  'athletic club': 'athletic bilbao', 'bayern munchen': 'bayern munich', 'royale union sg': 'union saint gilloise',
 };
+// Noms gardés tels quels : sans « FC », « Paris FC » se retrouverait dans « Paris Saint-Germain ».
+const KEEP = new Set(['paris fc', 'dundee fc']);
 const club = (s: string) => {
-  const name = words(s).filter((w) => !['fc', 'cf', 'afc', 'sc'].includes(w)).map((w) => ['w', 'women', 'feminin', 'feminines'].includes(w) ? 'women' : w).join(' ');
+  if (KEEP.has(norm(s))) return norm(s);
+  const name = words(s).filter((w) => !['fc', 'cf', 'afc', 'sc', 'fk', 'kv'].includes(w))
+    .map((w) => ['w', 'women', 'feminin', 'feminines'].includes(w) ? 'women' : w === 'st' ? 'saint' : w).join(' ');
   return footballAliases[name] ?? name;
 };
+// Équipe femmes, jeunes ou réserve : doit être la même des deux côtés.
+const marker = (w: string, i: number, all: string[]) => /^(women|u\d{2}|ii|iii|reserves|youth)$/.test(w) || (w === 'b' && i > 0 && i === all.length - 1);
+// Mots qui ne suffisent pas à reconnaître un club à eux seuls.
+const GENERIC = new Set(['real', 'united', 'city', 'athletic', 'atletico', 'sporting', 'inter', 'club', 'union', 'dinamo', 'dynamo', 'olympique', 'racing', 'borussia', 'deportivo', 'sport', 'saint', 'town', 'county', 'rovers', 'albion', 'hotspur', 'royal', 'royale', 'the', 'del', 'de', 'la', 'le']);
+/** Chaque mot de `short` retrouvé dans l'ordre dans `long` (égal, ou abréviation de 3 lettres au plus), avec au moins
+ * un vrai nom en commun. */
+function covers(short: string[], long: string[]): boolean {
+  let j = 0, real = false;
+  for (const t of short) {
+    while (j < long.length && long[j] !== t && !(t.length <= 3 && long[j].length > t.length && long[j].startsWith(t))) j++;
+    if (j === long.length) return false;
+    if (long[j] === t && t.length >= 3 && !GENERIC.has(t)) real = true;
+    j++;
+  }
+  return real;
+}
+function sameClub(a: string, b: string): boolean {
+  const x = club(a), y = club(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const X = x.split(' '), Y = y.split(' ');
+  const marks = (t: string[]) => t.filter(marker).sort().join(' ');
+  if (marks(X) !== marks(Y)) return false;
+  const xs = X.filter((w, i, all) => !marker(w, i, all)), ys = Y.filter((w, i, all) => !marker(w, i, all));
+  return covers(xs, ys) || covers(ys, xs);
+}
 
 function player(s: string): { surnames: string[]; initial?: string; firstName?: string } {
   const tokens = words(s);
@@ -45,7 +82,7 @@ export function sameParticipant(a: string, b: string, sport: Sport): boolean {
     const x = nbaNames.get(norm(a)), y = nbaNames.get(norm(b));
     return x != null && x === y;
   }
-  if (sport === 'foot') return !!club(a) && club(a) === club(b);
+  if (sport === 'foot') return sameClub(a, b);
   if (a.includes('/') || b.includes('/')) return false; // doubles : pas d'inférence depuis un seul nom
   const x = player(a), y = player(b);
   if (x.firstName && y.firstName && x.firstName !== y.firstName) return false;

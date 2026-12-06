@@ -563,8 +563,58 @@ function tennisNow(p0, surface, st, base) {
   return { ...tennisLive(TENNIS, b, st), base: b };
 }
 
+// src/foot/fmsign.ts
+import { createHash } from "node:crypto";
+var ORIGIN = "https://www.fotmob.com";
+var UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
+var keys = {
+  foo: "production:edf0a35fc44505537e6c0141bc19582a03ffb240",
+  buildTime: "1796391363542",
+  secret: "b0373f4d0743707732472d658ccc12ff7577eca80b90710e21b9b814883c99ea"
+};
+var skew = 0;
+var lastRefresh = 0;
+function xmas(url) {
+  const u = new URL(url, ORIGIN);
+  const body = { url: u.pathname + u.search, code: Date.now() + skew, foo: keys.foo, buildTime: keys.buildTime };
+  const signature = createHash("md5").update(JSON.stringify(body) + keys.secret).digest("hex").toUpperCase();
+  return Buffer.from(JSON.stringify({ body, signature })).toString("base64");
+}
+async function refreshKeys() {
+  if (Date.now() - lastRefresh < 6e5) return false;
+  lastRefresh = Date.now();
+  try {
+    const get2 = async (u) => {
+      const r = await fetch(u, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(15e3) });
+      if (!r.ok) throw new Error(String(r.status));
+      return r.text();
+    };
+    const path = (await get2(ORIGIN + "/")).match(/\/_next\/static\/chunks\/pages\/_app-[\w-]+\.js/)?.[0];
+    if (!path) return false;
+    const js = await get2(ORIGIN + path);
+    const m = js.match(/foo:"([^"]+)",buildTime:"(\d+)"/);
+    const s = js.match(/\$\{JSON\.stringify\(\w+\)\}([0-9a-f]{16,})`/);
+    if (!m || !s) return false;
+    const changed = m[1] !== keys.foo || m[2] !== keys.buildTime || s[1] !== keys.secret;
+    keys = { foo: m[1], buildTime: m[2], secret: s[1] };
+    return changed;
+  } catch {
+    return false;
+  }
+}
+async function fotmobFetch(url, timeoutMs) {
+  for (let i = 0; ; i++) {
+    const r = await fetch(url, { headers: { "User-Agent": UA, Accept: "application/json", "x-mas": xmas(url) }, signal: AbortSignal.timeout(timeoutMs) });
+    if (r.status !== 401 || i > 0) return r;
+    const why = r.headers.get("x-mas-rejected") ?? "";
+    const theirs = Date.parse(r.headers.get("date") ?? "");
+    if (why.includes("expired") && Number.isFinite(theirs) && Math.abs(theirs - Date.now() - skew) > 5e3) skew = theirs - Date.now();
+    else if (!await refreshKeys()) return r;
+  }
+}
+
 // src/live/feeds.ts
-var UA = { "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15", Accept: "application/json" };
+var UA2 = { "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15", Accept: "application/json" };
 var ESPN = "https://site.api.espn.com/apis/site/v2/sports";
 var cache = /* @__PURE__ */ new Map();
 var pending = /* @__PURE__ */ new Map();
@@ -577,7 +627,7 @@ async function getJson(url, ttlMs, tries = 2) {
     let err;
     for (let i = 0; i < tries; i++) {
       try {
-        const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(8e3) });
+        const r = url.startsWith("https://www.fotmob.com/") ? await fotmobFetch(url, 8e3) : await fetch(url, { headers: UA2, signal: AbortSignal.timeout(8e3) });
         if (!r.ok) throw new Error(`${new URL(url).host} : ${r.status}`);
         const v = await r.json();
         cache.set(url, { at: Date.now(), v });
@@ -1921,7 +1971,8 @@ function createFlashscoreSource(client = new Flashscore({ oddsLocale: "fr" })) {
 var flashscore = createFlashscoreSource();
 
 // src/live/sources/matching.ts
-var words = (s) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(/\s+/).filter(Boolean);
+var translit = (s) => s.replace(/[øØ]/g, "o").replace(/[æÆ]/g, "ae").replace(/ß/g, "ss").replace(/[łŁ]/g, "l").replace(/[đĐ]/g, "d").replace(/ı/g, "i");
+var words = (s) => translit(s).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(/\s+/).filter(Boolean);
 var norm2 = (s) => words(s).join(" ");
 var NBA3 = {
   ATL: ["Atlanta Hawks"],
@@ -1962,14 +2013,42 @@ var footballAliases = {
   "man utd": "manchester united",
   "manchester utd": "manchester united",
   "man city": "manchester city",
-  inter: "inter milan",
-  internazionale: "inter milan",
-  "internazionale milano": "inter milan"
+  // « Internazionale » et non « Inter Milan » : « Milan » seul ne doit pas s'y retrouver.
+  inter: "internazionale",
+  "inter milan": "internazionale",
+  "internazionale milano": "internazionale",
+  "athletic club": "athletic bilbao",
+  "bayern munchen": "bayern munich",
+  "royale union sg": "union saint gilloise"
 };
+var KEEP = /* @__PURE__ */ new Set(["paris fc", "dundee fc"]);
 var club = (s) => {
-  const name = words(s).filter((w) => !["fc", "cf", "afc", "sc"].includes(w)).map((w) => ["w", "women", "feminin", "feminines"].includes(w) ? "women" : w).join(" ");
+  if (KEEP.has(norm2(s))) return norm2(s);
+  const name = words(s).filter((w) => !["fc", "cf", "afc", "sc", "fk", "kv"].includes(w)).map((w) => ["w", "women", "feminin", "feminines"].includes(w) ? "women" : w === "st" ? "saint" : w).join(" ");
   return footballAliases[name] ?? name;
 };
+var marker = (w, i, all) => /^(women|u\d{2}|ii|iii|reserves|youth)$/.test(w) || w === "b" && i > 0 && i === all.length - 1;
+var GENERIC = /* @__PURE__ */ new Set(["real", "united", "city", "athletic", "atletico", "sporting", "inter", "club", "union", "dinamo", "dynamo", "olympique", "racing", "borussia", "deportivo", "sport", "saint", "town", "county", "rovers", "albion", "hotspur", "royal", "royale", "the", "del", "de", "la", "le"]);
+function covers(short, long) {
+  let j = 0, real = false;
+  for (const t of short) {
+    while (j < long.length && long[j] !== t && !(t.length <= 3 && long[j].length > t.length && long[j].startsWith(t))) j++;
+    if (j === long.length) return false;
+    if (long[j] === t && t.length >= 3 && !GENERIC.has(t)) real = true;
+    j++;
+  }
+  return real;
+}
+function sameClub(a, b) {
+  const x = club(a), y = club(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const X = x.split(" "), Y = y.split(" ");
+  const marks = (t) => t.filter(marker).sort().join(" ");
+  if (marks(X) !== marks(Y)) return false;
+  const xs = X.filter((w, i, all) => !marker(w, i, all)), ys = Y.filter((w, i, all) => !marker(w, i, all));
+  return covers(xs, ys) || covers(ys, xs);
+}
 function player(s) {
   const tokens = words(s);
   if (!tokens.length) return { surnames: [] };
@@ -1988,7 +2067,7 @@ function sameParticipant(a, b, sport) {
     const x2 = nbaNames.get(norm2(a)), y2 = nbaNames.get(norm2(b));
     return x2 != null && x2 === y2;
   }
-  if (sport === "foot") return !!club(a) && club(a) === club(b);
+  if (sport === "foot") return sameClub(a, b);
   if (a.includes("/") || b.includes("/")) return false;
   const x = player(a), y = player(b);
   if (x.firstName && y.firstName && x.firstName !== y.firstName) return false;

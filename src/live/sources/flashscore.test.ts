@@ -46,7 +46,16 @@ test('rapprochement foot : alias explicites, sans mélanger clubs, femmes et jeu
   assert.ok(sameParticipant('PSG', 'Paris Saint-Germain FC', 'foot'));
   assert.ok(sameParticipant('FC Nantes', 'Nantes', 'foot'));
   assert.ok(sameParticipant('Man Utd', 'Manchester United', 'foot'));
-  for (const [a, b] of [['Manchester United', 'Newcastle United'], ['PSG', 'PSG W'], ['Nantes', 'Nantes U23'], ['FC', '']]) assert.equal(sameParticipant(a, b, 'foot'), false);
+  // Écritures FotMob / Flashscore relevées en décembre 2026.
+  for (const [a, b] of [['Newcastle United', 'Newcastle'], ['Tottenham Hotspur', 'Tottenham'], ['Brighton & Hove Albion', 'Brighton'], ['Athletic Club', 'Ath Bilbao'],
+    ['Atlético Madrid', 'Atl. Madrid'], ['Real Betis', 'Betis'], ['Milan', 'AC Milan'], ['Roma', 'AS Roma'], ['Schalke 04', 'Schalke'], ['1. FC Köln', 'FC Koln'],
+    ['Borussia Mönchengladbach', 'B. Monchengladbach'], ['Bayern München', 'Bayern Munich'], ['Bodø/Glimt', 'Bodo/Glimt'], ['Hapoel Beer Sheva', 'H. Beer Sheva'],
+    ['Dinamo Zagreb', 'Din. Zagreb'], ['Viktoria Plzeň', 'Plzen'], ['Union St.Gilloise', 'Royale Union SG'], ['Jagiellonia Białystok', 'Jagiellonia'], ['Deportivo Alavés', 'Alaves'], ['Inter', 'Internazionale'], ['Paris FC', 'Paris FC']])
+    assert.ok(sameParticipant(a, b, 'foot'), `${a} / ${b}`);
+  for (const [a, b] of [['Manchester United', 'Newcastle United'], ['PSG', 'PSG W'], ['Nantes', 'Nantes U23'], ['FC', ''], ['Atl. Madrid', 'Real Madrid'],
+    ['Real Madrid', 'Real Sociedad'], ['Manchester City', 'Manchester Utd'], ['Aston Villa', 'Aston Villa U21'], ['Arsenal', 'Arsenal W'], ['Real Madrid', 'Real Madrid B'],
+    ['Borussia Dortmund', 'Borussia Mönchengladbach'], ['Inter', 'Inter Miami'], ['Milan', 'Inter'], ['Paris FC', 'Paris Saint-Germain'], ['Dundee FC', 'Dundee United']])
+    assert.equal(sameParticipant(a, b, 'foot'), false, `${a} / ${b}`);
 });
 
 test('rapprochement tennis : initiales, accents et noms composés, sans seul patronyme', () => {

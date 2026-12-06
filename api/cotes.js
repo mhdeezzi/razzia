@@ -535,7 +535,8 @@ var Flashscore = class {
 };
 
 // src/live/sources/matching.ts
-var words = (s) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(/\s+/).filter(Boolean);
+var translit = (s) => s.replace(/[øØ]/g, "o").replace(/[æÆ]/g, "ae").replace(/ß/g, "ss").replace(/[łŁ]/g, "l").replace(/[đĐ]/g, "d").replace(/ı/g, "i");
+var words = (s) => translit(s).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(/\s+/).filter(Boolean);
 var norm = (s) => words(s).join(" ");
 var NBA = {
   ATL: ["Atlanta Hawks"],
@@ -576,14 +577,42 @@ var footballAliases = {
   "man utd": "manchester united",
   "manchester utd": "manchester united",
   "man city": "manchester city",
-  inter: "inter milan",
-  internazionale: "inter milan",
-  "internazionale milano": "inter milan"
+  // « Internazionale » et non « Inter Milan » : « Milan » seul ne doit pas s'y retrouver.
+  inter: "internazionale",
+  "inter milan": "internazionale",
+  "internazionale milano": "internazionale",
+  "athletic club": "athletic bilbao",
+  "bayern munchen": "bayern munich",
+  "royale union sg": "union saint gilloise"
 };
+var KEEP = /* @__PURE__ */ new Set(["paris fc", "dundee fc"]);
 var club = (s) => {
-  const name = words(s).filter((w) => !["fc", "cf", "afc", "sc"].includes(w)).map((w) => ["w", "women", "feminin", "feminines"].includes(w) ? "women" : w).join(" ");
+  if (KEEP.has(norm(s))) return norm(s);
+  const name = words(s).filter((w) => !["fc", "cf", "afc", "sc", "fk", "kv"].includes(w)).map((w) => ["w", "women", "feminin", "feminines"].includes(w) ? "women" : w === "st" ? "saint" : w).join(" ");
   return footballAliases[name] ?? name;
 };
+var marker = (w, i, all) => /^(women|u\d{2}|ii|iii|reserves|youth)$/.test(w) || w === "b" && i > 0 && i === all.length - 1;
+var GENERIC = /* @__PURE__ */ new Set(["real", "united", "city", "athletic", "atletico", "sporting", "inter", "club", "union", "dinamo", "dynamo", "olympique", "racing", "borussia", "deportivo", "sport", "saint", "town", "county", "rovers", "albion", "hotspur", "royal", "royale", "the", "del", "de", "la", "le"]);
+function covers(short, long) {
+  let j = 0, real = false;
+  for (const t of short) {
+    while (j < long.length && long[j] !== t && !(t.length <= 3 && long[j].length > t.length && long[j].startsWith(t))) j++;
+    if (j === long.length) return false;
+    if (long[j] === t && t.length >= 3 && !GENERIC.has(t)) real = true;
+    j++;
+  }
+  return real;
+}
+function sameClub(a, b) {
+  const x = club(a), y = club(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const X = x.split(" "), Y = y.split(" ");
+  const marks = (t) => t.filter(marker).sort().join(" ");
+  if (marks(X) !== marks(Y)) return false;
+  const xs = X.filter((w, i, all) => !marker(w, i, all)), ys = Y.filter((w, i, all) => !marker(w, i, all));
+  return covers(xs, ys) || covers(ys, xs);
+}
 function player(s) {
   const tokens = words(s);
   if (!tokens.length) return { surnames: [] };
@@ -602,7 +631,7 @@ function sameParticipant(a, b, sport) {
     const x2 = nbaNames.get(norm(a)), y2 = nbaNames.get(norm(b));
     return x2 != null && x2 === y2;
   }
-  if (sport === "foot") return !!club(a) && club(a) === club(b);
+  if (sport === "foot") return sameClub(a, b);
   if (a.includes("/") || b.includes("/")) return false;
   const x = player(a), y = player(b);
   if (x.firstName && y.firstName && x.firstName !== y.firstName) return false;
