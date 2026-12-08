@@ -723,7 +723,7 @@ export function Landing({ path }: { path: string }) {
               <Eyebrow>Formules</Eyebrow>
               <h2>Questions sur les formules.</h2>
             </div>
-            <Faq items={[QA_V2[2], QA_V2[3], QA_V2[4], QA_V2[8], QA_V2[7]]} />
+            <Faq items={[QA_V2[2], QA_V2[8], QA_V2[3], QA_V2[9], QA_V2[4]]} />
           </section>
         </>
       )}

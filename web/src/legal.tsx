@@ -61,20 +61,27 @@ export const LEGAL: Record<string, { title: string; body: ReactNode }> = {
     body: (
       <>
         <h2>Formules</h2>
-        <p>Razzia propose des abonnements mensuels ou annuels (Razzia Pro, Razzia Elite). Les prix affichés sont en euros, toutes taxes comprises.</p>
+        <p>
+          Razzia propose trois formules : Gratuit (un match par sport et par jour), Premium (14,99 € par mois, sans engagement) et À vie (149 €, payés une seule fois, sans
+          abonnement). Les prix affichés sont en euros, toutes taxes comprises.
+        </p>
         <h2>Essai gratuit</h2>
         <p>
-          Chaque formule commence par 3 jours d'essai gratuit. Aucun prélèvement n'a lieu pendant l'essai. Sans résiliation avant la fin de l'essai, l'abonnement démarre et le
-          premier paiement est prélevé.
+          La formule Premium commence par 3 jours d'essai gratuit, une fois par compte. La carte est demandée au début de l'essai, mais rien n'est prélevé pendant ces 3
+          jours. Sans résiliation avant la fin de l'essai, l'abonnement démarre et le premier mois est prélevé. L'accès à vie étant un paiement unique, il n'a pas d'essai
+          gratuit : il se paie à la commande.
         </p>
         <h2>Paiement et renouvellement</h2>
-        <p>Le paiement se fait par carte, Apple Pay ou Google Pay, via un prestataire sécurisé. L'abonnement se renouvelle automatiquement à chaque échéance.</p>
+        <p>
+          Le paiement se fait par carte, Apple Pay ou Google Pay, via Stripe, prestataire de paiement sécurisé : Razzia ne voit ni ne garde les numéros de carte.
+          L'abonnement Premium se renouvelle automatiquement chaque mois. L'accès à vie ne se renouvelle pas.
+        </p>
         <h2>Résiliation</h2>
-        <p>L'abonnement est sans engagement : il se résilie en un clic depuis la page Compte et reste actif jusqu'à la fin de la période payée.</p>
+        <p>L'abonnement Premium est sans engagement : il se résilie en un clic depuis la page Compte et reste actif jusqu'à la fin de la période payée.</p>
         <h2>Droit de rétractation</h2>
         <p>
-          Le service étant fourni immédiatement après la souscription, l'utilisateur accepte qu'il commence avant la fin du délai de rétractation de 14 jours et renonce à ce
-          droit pour la période entamée, conformément à l'article L221-28 du Code de la consommation.
+          Le service étant fourni immédiatement après la souscription, l'utilisateur accepte, en cochant la case prévue au paiement, qu'il commence avant la fin du délai
+          de rétractation de 14 jours et renonce à ce droit pour la période entamée, conformément à l'article L221-28 du Code de la consommation.
         </p>
         <h2>Contact</h2>
         <p>Pour toute question sur un paiement : <Mail />.</p>
