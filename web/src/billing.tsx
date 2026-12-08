@@ -282,6 +282,10 @@ function AccountSpace({ user }: { user: User }) {
           <Lightning size={14} weight="fill" /> {FORMULE_NAME[formule]}
         </span>
       </header>
+      {/* Compte, puis abonnement juste dessous, puis les chiffres du suivi. */}
+      <div className="account-grid acct-sub">
+        <PlanCard />
+      </div>
       <dl className="acct-stats">
         <div>
           <dt>Tickets joués</dt>
@@ -302,7 +306,6 @@ function AccountSpace({ user }: { user: User }) {
         </div>
       </dl>
       <div className="account-grid">
-        <PlanCard />
         <section className="panel account-card wide">
           <div className="acct-row-head">
             <span className="caps">Derniers tickets</span>

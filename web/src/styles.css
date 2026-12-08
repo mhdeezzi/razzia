@@ -2013,3 +2013,4 @@ html.io :is(.section, .verdict, .lv-box):not([data-seen]), html.io :is(.section,
 
 /* Barre simple des visiteurs et des comptes sans abonnement : logo vert à gauche, un lien à droite. */
 .topbar-guest .top-link { width: auto; padding: 0 16px 0 13px; }
+.account-grid.acct-sub { grid-template-columns: minmax(0, 1fr); margin-bottom: 14px; }
