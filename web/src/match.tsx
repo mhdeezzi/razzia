@@ -7,7 +7,7 @@ import {
 } from './data.ts';
 import { Results } from './results.tsx';
 import { BookOdds } from './books.tsx';
-import { Empty, FicheMarble, glow, Link, SimProgress, TeamMark } from './ui.tsx';
+import { Empty, FicheMarble, glow, Link, SimProgress, TeamMark, longestWord } from './ui.tsx';
 import { WarpBg } from './shaders.tsx';
 import { toast } from './toast.tsx';
 import { usePrices } from './useodds.ts';
@@ -122,7 +122,7 @@ function Hero({ g }: { g: Game }) {
     <div className={`hero-team ${side}`}>
       <TeamMark team={g[side]} size="xl" />
       <div>
-        <p className="hero-name">{g[side].name}</p>
+        <p className="hero-name" style={{ '--w': longestWord(g[side].name) } as CSSProperties}>{g[side].name}</p>
         <p className="hero-rec">
           <span>{g[side].city}</span>
           {g[side].record && (

@@ -2,7 +2,7 @@
 // par point), mêmes principes que la NBA : vainqueur ou « Un set », pile ou face, Razzia assuré.
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowLeft, CaretRight, PawPrint, HouseLine, HouseSimple, ListBullets, Mountains, Coins, ShieldCheck, SquaresFour, TennisBall, TrendDown, TrendUp, Trophy, WarningCircle, X } from '@phosphor-icons/react';
-import { Callout, Empty, FicheMarble, Link, PageHero, ProgressLine, Ring, Segmented, SimProgress, useEntryState } from './ui.tsx';
+import { Callout, Empty, FicheMarble, Link, PageHero, ProgressLine, Ring, Segmented, SimProgress, useEntryState, longestWord } from './ui.tsx';
 import { marbleVars, PickOdds, PickTabs } from './results.tsx';
 import { playerColors, SideColors } from './flags.ts';
 import { MoneyFlow } from './money.tsx';
@@ -743,7 +743,7 @@ function TennisHero({ id, r }: { id: string; r?: TennisResult }) {
       <div className={`hero-team ${k}${lost ? ' t-lost' : ''}`}>
         <Avatar name={name} photo={photo} alt={alt} size="xl" />
         <div>
-          <p className="hero-name">{name}</p>
+          <p className="hero-name" style={{ '--w': longestWord(name) } as CSSProperties}>{name}</p>
           <p className="hero-rec">{[rank != null ? `n° ${rank}` : '', ioc ?? ''].filter(Boolean).join(' | ')}</p>
         </div>
       </div>

@@ -1273,7 +1273,9 @@ a.row:hover .t-ava { transform: scale(1.06); }
 .card-a .t-ava { width: 44px; height: 44px; }
 .card-a-team.t-lost .card-a-name { color: var(--text-3); }
 .card-a-score { margin-left: auto; font-size: 18px; color: var(--text-2); }
-.card-a-f { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; }
+/* Pronostic et cotes : chacun d'un seul tenant ; trop serrés (cartes étroites), les cotes passent dessous, jamais le « % » seul. */
+.card-a-f { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 10px; font-size: 13px; }
+.card-a-f > * { white-space: nowrap; }
 .card-a-p { color: var(--c-green); font-weight: 600; font-size: 14px; }
 .card-a-p.flip { color: var(--c-red); }
 .card-a-p.risky { color: var(--c-amber); }
@@ -1569,7 +1571,8 @@ body:has(.slipbar) .toasts { bottom: calc(80px + env(safe-area-inset-bottom)); }
   .hero-team { min-width: 0; gap: 12px; container-type: inline-size; }
   .hero-team > div { min-width: 0; width: 100%; }
   .hero .mark-xl, .hero .t-ava-xl { width: 72px; height: 72px; }
-  .hero-name { font-size: min(22px, 100cqi / 5.4); overflow-wrap: anywhere; }
+  /* Le mot le plus long (--w lettres) tient sur une ligne : « MANCHESTER » n'est plus coupé en « MANCHESTE / R ». */
+  .hero-name { font-size: min(22px, 100cqi / 5.4, 100cqi / (var(--w, 8) * 0.68)); overflow-wrap: break-word; }
   .hero-score { font-size: 38px; }
   .hero-vs { font-size: 54px; }
   .hero-time { font-size: 13px; padding: 6px 11px; }
@@ -1593,14 +1596,15 @@ body:has(.slipbar) .toasts { bottom: calc(80px + env(safe-area-inset-bottom)); }
 .hb-une .card-a-p { white-space: nowrap; }
 .hb-une-go { color: rgba(255, 255, 255, 0.6); transition: transform 0.2s var(--ease); }
 @media (max-width: 720px) {
-  .hb-une { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 8px; column-gap: 10px; width: 100%; padding: 10px; }
+  .hb-une { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; row-gap: 8px; column-gap: 10px; width: 100%; padding: 10px; }
   .hb-une-k { grid-column: 1 / -1; justify-self: start; }
   .hb-une-m { grid-column: 1 / -1; }
   .hb-une-m b { font-size: 17px; }
   .hb-une-go { grid-column: 3; grid-row: 3; justify-self: end; }
-  /* Heure et pronostic sur la même ligne (pronostic en sigles : « TLS ou nul 70 % »), coupés proprement si besoin. */
-  .hb-une-t { grid-column: 1; grid-row: 3; overflow: hidden; text-overflow: ellipsis; }
-  .hb-une .card-a-p { grid-column: 2; grid-row: 3; justify-self: end; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* Heure et pronostic sur la même ligne (pronostic en sigles : « TLS ou nul 70 % ») : le pronostic garde toute sa place,
+     c'est la compétition qui se coupe (« 21:00 · Ligue des Cha… »), sans jamais passer dessous. */
+  .hb-une-t { grid-column: 1; grid-row: 3; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .hb-une .card-a-p { grid-column: 2; grid-row: 3; justify-self: end; }
 }
 
 /* Pied de page : liens légaux. Pages légales et page introuvable. */
