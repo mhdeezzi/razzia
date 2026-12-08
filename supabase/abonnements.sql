@@ -23,3 +23,6 @@ create policy "abonnements lecture" on public.abonnements for select to authenti
 
 revoke all on public.abonnements from anon, authenticated;
 grant select on public.abonnements to authenticated;
+
+-- Le serveur (clé secrète) lit et écrit : les projets Supabase récents ne donnent plus ce droit tout seuls.
+grant select, insert, update, delete on public.abonnements to service_role;
