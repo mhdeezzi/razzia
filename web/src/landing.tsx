@@ -565,7 +565,7 @@ export function Landing({ path }: { path: string }) {
             <div className="lp-sec-head center" data-reveal>
               <Eyebrow>Formules</Eyebrow>
               <h2>Choisis ta formule.</h2>
-              <p className="lp-lede center">Essaie Premium 3 jours gratuitement, sans engagement. Ou prends l’accès à vie, en un seul paiement.</p>
+              <p className="lp-lede center">Essaie Premium 3 jours gratuitement, sans engagement. Ou prends Lifetime, en un seul paiement.</p>
             </div>
             <PlansV3 />
           </section>
@@ -630,7 +630,7 @@ export function Landing({ path }: { path: string }) {
       )}
       {page === 'pricing' && (
         <>
-          <PageHead center eyebrow="Formules" title={<>Premium<br />ou à vie.</>} lede="Premium et l’accès à vie ouvrent tous les matchs et tous les paris, la simulation en direct comprise dès sa sortie. Premium commence par 3 jours d’essai gratuit." />
+          <PageHead center eyebrow="Formules" title={<>Premium<br />ou Lifetime.</>} lede="Premium et Lifetime ouvrent tous les matchs et tous les paris, la simulation en direct comprise dès sa sortie. Premium commence par 3 jours d’essai gratuit." />
           <section className="lp-sec lp-sec-tight">
             <PlansV3 />
           </section>

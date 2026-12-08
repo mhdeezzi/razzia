@@ -88,7 +88,8 @@
 
 /* — Direct, dans le fil de la page — */
 .lh3-live { padding-left: 4px; padding-right: 4px; }
-.lh3-live-copy { display: grid; gap: 18px; justify-items: start; }
+.lh3-live-copy { display: grid; gap: 18px; justify-items: center; text-align: center; }
+.lh3-live .lp-lede { margin-inline: auto; }
 .lh3-live h2 { max-width: none; }
 .lh-soon { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 9px; background: rgba(240, 82, 82, 0.16); color: #ff7a7a; font: 700 12px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; }
 

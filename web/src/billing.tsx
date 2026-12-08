@@ -25,7 +25,7 @@ export function PricingPage() {
       <header className="page-head center">
         <span className="caps">Abonnement</span>
         <h1>Choisis ta formule</h1>
-        <p className="lede">Premium : 3 jours d’essai gratuit, sans engagement. Ou l’accès à vie, en un seul paiement.</p>
+        <p className="lede">Premium : 3 jours d’essai gratuit, sans engagement. Ou Lifetime, en un seul paiement.</p>
       </header>
       <PlansV3 />
     </div>
@@ -282,11 +282,7 @@ function AccountSpace({ user }: { user: User }) {
           <Lightning size={14} weight="fill" /> {FORMULE_NAME[formule]}
         </span>
       </header>
-      {/* Compte, puis abonnement juste dessous, puis les chiffres du suivi. */}
-      <div className="account-grid acct-sub">
-        <PlanCard />
-      </div>
-      <dl className="acct-stats">
+            <dl className="acct-stats">
         <div>
           <dt>Tickets joués</dt>
           <dd>{tickets ? tickets.length : '-'}</dd>
@@ -326,6 +322,10 @@ function AccountSpace({ user }: { user: User }) {
             ))}
           </ul>
         </section>
+        {/* L'abonnement, juste au-dessus de la carte Sécurité. */}
+        <div className="acct-sub-wide">
+          <PlanCard />
+        </div>
         <section className="panel account-card">
           <span className="caps">Sécurité</span>
           <p className="muted small">Connecté avec {user.email}.</p>
