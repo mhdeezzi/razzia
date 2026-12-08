@@ -974,7 +974,6 @@ function FirstGoal({ r }: { r: FootResult }) {
  * à la mi-temps et à la fin sur l'ensemble des simulations.
  */
 function FootFlow({ r }: { r: FootResult }) {
-  const flow = r.flow!;
   const t = r.typical;
   const pos = (m: number) => `${(Math.min(m, 90) / 90) * 100}%`;
   let gh = 0, ga = 0;
@@ -989,17 +988,6 @@ function FootFlow({ r }: { r: FootResult }) {
   // Tronçons de la frise : de but en but, à la couleur de l'équipe qui mène.
   const cuts = [0, ...goals.map((g) => Math.min(g.min, 90)), 90];
   const segs = cuts.slice(0, -1).map((from, k) => ({ from, to: cuts[k + 1], lead: k === 0 ? 'd' : goals[k - 1].lead }));
-  const ht = flow[8], ft = flow[flow.length - 1];
-  const bar = (f: [number, number, number], label: string) => (
-    <div className="f-lead">
-      <span className="f-lead-k">{label}</span>
-      <div className="f-lead-bar">
-        <span className="h" style={{ flexGrow: f[0] }}>{f[0] >= 0.12 && `${tri(r.home.name)} ${pct0(f[0])}`}</span>
-        <span className="d" style={{ flexGrow: f[1] }}>{f[1] >= 0.12 && `Nul ${pct0(f[1])}`}</span>
-        <span className="a" style={{ flexGrow: f[2] }}>{f[2] >= 0.12 && `${tri(r.away.name)} ${pct0(f[2])}`}</span>
-      </div>
-    </div>
-  );
   return (
     <div className="f-flow">
       {t && (
@@ -1054,11 +1042,6 @@ function FootFlow({ r }: { r: FootResult }) {
           <span>Mi-temps</span>
           <span>90'</span>
         </div>
-      </div>
-      <div className="f-leads">
-        <p className="f-leads-k">Qui mène, sur les {r.n.toLocaleString('fr-FR')} matchs simulés</p>
-        {bar(ht, 'À la mi-temps')}
-        {bar(ft, 'À la fin')}
       </div>
     </div>
   );
