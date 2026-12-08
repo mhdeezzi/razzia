@@ -116,7 +116,7 @@ function lightAt(x: number, y: number, nav: Element): number {
   if (t === 'light') return 0.85;
   if (t === 'dark') return DEEP_L;
   if (t === 'photo' || t === 'flow') {
-    const c = imgColor(x, y);
+    const c = imgColor(x, y) ?? (t === 'photo' ? heroColor(y) : null);
     return c ? lum(c) : t === 'photo' ? 0.7 : DEEP_L;
   }
   if (t === 'split') {
@@ -242,8 +242,34 @@ const DESK = cutsOf('d'), TEL = cutsOf('t');
 // Le prolongement (falaise-suite.avif) : les 1 800 dernières lignes de l'original, retournées comme un reflet, de plus
 // en plus floues et fondues dans le bleu nuit. C'est un bloc à part, juste sous le haut de page, à la même échelle.
 const EXT_ROWS = 1800;
+// Couleur moyenne de chaque bande horizontale de la photo (48 bandes, de haut en bas, milieu de l'image), relevée sur
+// l'original : la couleur à mettre sous l'heure est connue dès le premier affichage, sans attendre la photo.
+const BANDS = {
+  t: 'c3c7be c4c7be c5c7bd c5c7bc c5c6ba c5c5b9 c5c4b7 c5c2b6 c4c0b4 c5c0b3 c5bfb1 c3bcaf beb8ab b8b3a7 adaba1 a8a79d a1a199 989a94 939792 8d928e 858c8a 7f8886 7c8584 7b8584 788281 768181 758080 717d7e 6a797b 647578 5d7175 586e72 536a6e 495859 394343 374040 454642 484641 3e403c 3b3c38 3d3d3a 313735 2a3333 303533 383835 3c3934 3a3732 36332e'.split(' '),
+  d: 'aec0bf b1c3c1 b5c5c2 b8c6c3 bac8c4 bdc9c4 bfcac5 c2ccc6 c4cdc6 c6cec7 c8cfc8 cacfc8 cbcfc7 cccfc7 cdcfc6 cdcfc4 cdcec3 cecdc1 cecbbf cdcabd cdc8bb ccc6b8 c8c2b4 c3beb0 bcb7ab b0aea4 a5a59c 929791 868e8a 7c8785 768282 707e7e 68787a 5f7376 576e72 50696e 4b6569 435a5d 3d5356 3e5253 394d4e 334749 304446 283f42 253b3e 25393b 233638 1f3335'.split(' '),
+};
+// Téléphone : la photo en 40 × 40 px, floue, affichée tout de suite pendant que la vraie charge.
+const PH_TEL = 'data:image/webp;base64,UklGRr4AAABXRUJQVlA4ILIAAAAwBwCdASooACgAPqE+mkmmIyKhONksAMAUCWMAwB/DCPPzgjM6yTVcLVMhap2a7gVbsTftoDwyn2p2kZQSSespniwA/vEH1TTwvPO4vYituoIzwDlzqHk+nIw941Ffbu8ZKFBo+HsaMcRv0xn9xUWvTYWlnRm/aiIMuoVNl3MoVUJ2ty35+uXAbB9LTaoQITdqFHFqv7nUc9+703xHLy8btfyj41q5/nGkphNAMRX+t9AA';
+/** Couleur de la photo à une hauteur donnée (0 = haut, 1 = bas). */
+function bandColor(tel: boolean, v: number): RGB {
+  const b = BANDS[tel ? 't' : 'd'];
+  const at = Math.min(b.length - 1, Math.max(0, v * b.length - 0.5));
+  const i = Math.floor(at), k = at - i;
+  const rgb = (h: string) => [0, 2, 4].map((o) => parseInt(h.slice(o, o + 2), 16));
+  const a = rgb(b[i]), z = rgb(b[Math.min(b.length - 1, i + 1)]);
+  return [0, 1, 2].map((n) => a[n] + (z[n] - a[n]) * k) as RGB;
+}
+/** Cadrage actuel de la photo du haut (posé par Top), pour lire sa couleur sans attendre qu'elle charge. */
+let heroFrame: Frame | null = null;
+/** Couleur de la photo du haut sous un point de l'écran, d'après son cadrage. */
+function heroColor(y: number): RGB | null {
+  const el = document.getElementById('haut');
+  if (!heroFrame || !el) return null;
+  const top = el.getBoundingClientRect().top + heroFrame.y;
+  return bandColor(heroFrame.tel, (y - top) / heroFrame.h);
+}
 
-type Frame = { url: string; jpg: string; w: number; h: number; x: number; y: number; ox: number; s0: number; ov: number; ext: { x: number; w: number; h: number } };
+type Frame = { tel: boolean; url: string; jpg: string; w: number; h: number; x: number; y: number; ox: number; s0: number; ov: number; ext: { x: number; w: number; h: number } };
 /** Taille et place de la photo (px CSS, alignés sur les pixels réels) pour un haut de page de hw × hh. */
 function frameFor(hw: number, hh: number): Frame {
   const dpr = devicePixelRatio || 1;
@@ -261,6 +287,7 @@ function frameFor(hw: number, hh: number): Frame {
   // Le prolongement couvre toute la largeur de l'original ; la photo téléphone n'en est que la moitié droite.
   const ew = Math.round(tel ? bw * 2 : bw), ex = tel ? -Math.round(bw) : 0;
   return {
+    tel,
     url: c.url,
     jpg: tel ? falaiseTelJpg : falaiseJpg,
     w: bw / dpr,
@@ -291,6 +318,7 @@ function Top() {
     const fit = () => {
       const r = el.getBoundingClientRect();
       const n = frameFor(r.width, r.height);
+      heroFrame = n;
       setF((o) => (o && o.url === n.url && o.w === n.w && o.h === n.h && o.x === n.x && o.y === n.y && o.ov === n.ov ? o : n));
       // Écran déplacé vers un autre moniteur (autre densité de pixels) : on recalcule aussi.
       mq?.removeEventListener('change', fit);
@@ -318,6 +346,7 @@ function Top() {
   return (
     <>
       <header id="haut" ref={hero} className="nv-hero" data-tone="photo">
+        {f?.tel && <div className="nv-ph" style={{ left: f.x, top: f.y, width: f.w, height: f.h, backgroundImage: `url(${PH_TEL})` }} />}
         {f && (
           <div
             className={`nv-photo ${st}`}
@@ -333,10 +362,10 @@ function Top() {
                 {...{ fetchpriority: 'high' }}
               />
             </picture>
-            {/* iPhone : le haut visible de la photo se fond dans la couleur que Safari met sous l'heure. */}
-            <i className="nv-cap" style={{ top: -f.y }} />
           </div>
         )}
+        {/* iPhone : le haut de la page se fond dans la couleur que Safari met sous l'heure (fixe, dès l'arrivée). */}
+        <i className="nv-cap" />
         <div className="nv-hero-copy">
           <h1>
             <span className="nv-line" style={{ '--d': 0 } as CSSProperties}>Le match, 25 000 fois</span>
@@ -659,7 +688,8 @@ function Foot() {
  * celle de ce qui est en haut de l'écran — le ciel de la photo, puis chaque partie de la page.
  */
 function useBarColor() {
-  useEffect(() => {
+  // Avant le premier affichage : la barre a sa bonne couleur tout de suite.
+  useLayoutEffect(() => {
     const root = document.documentElement, body = document.body;
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     const was = [root.style.backgroundColor, body.style.backgroundColor, meta?.content ?? ''];
@@ -673,7 +703,9 @@ function useBarColor() {
       const zone = zoneAt(innerWidth / 2, y, nav);
       const t = zone?.dataset.tone;
       let c = DEEP;
-      if (t === 'photo' || t === 'flow') {
+      const hc = t === 'photo' ? heroColor(y) : null;
+      if (hc) c = hex(hc);
+      else if (t === 'photo' || t === 'flow') {
         const cs = [0.15, 0.35, 0.5, 0.65, 0.85].map((f) => imgColor(innerWidth * f, y)).filter((v): v is RGB => !!v);
         if (cs.length) c = hex([0, 1, 2].map((i) => cs.reduce((s, v) => s + v[i], 0) / cs.length) as RGB);
         else if (t === 'photo') c = '#abbebe';
