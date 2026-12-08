@@ -125,20 +125,25 @@ const LEVEL: Record<string, string> = { '250': 'A', '500': 'A' };
 
 /**
  * Lit des fichiers au format Sackmann ou TennisMyLife (mêmes colonnes, plus « indoor » chez TennisMyLife).
- * `matchDates` : la date de chaque ligne est déjà celle du match ; sinon (Sackmann ET TennisMyLife : vérifié, toutes les
- * lignes d'un tournoi portent la date de début) on ajoute les jours habituels selon le tour et la taille du tableau.
+ * `matchDates` : la date de chaque ligne est déjà celle du match. Sinon, tournoi par tournoi : si ses lignes portent
+ * plusieurs dates, ce sont celles des matchs (TennisMyLife depuis 2026) ; si elles portent toutes la même (Sackmann,
+ * TennisMyLife jusqu'en 2025 : date de début du tournoi), on ajoute les jours habituels selon le tour et la taille du
+ * tableau. Ajouter ces jours à une vraie date de match décalait Bâle, Vienne ou Paris de 4 à 6 jours.
  */
 export function readFiles(files: string[], matchDates = false): Match[] {
   const out: Match[] = [];
   for (const f of files) {
     if (!existsSync(f)) continue;
-    for (const r of csv(f)) {
+    const rows = csv(f);
+    const days = new Map<string, Set<string>>();
+    for (const r of rows) days.set(r.tourney_id, (days.get(r.tourney_id) ?? new Set()).add(r.tourney_date));
+    for (const r of rows) {
       r.tourney_level = LEVEL[r.tourney_level] ?? r.tourney_level;
       if (!['G', 'M', 'A', 'F', 'O', 'C'].includes(r.tourney_level) || !r.winner_name || !r.loser_name) continue;
       const surface: Surface = r.surface === 'Clay' ? 'Clay' : r.surface === 'Grass' ? 'Grass' : 'Hard';
       const d = r.tourney_date;
       const start = Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8));
-      const offset = matchDates ? 0 : roundDay(r.tourney_level, Number(r.draw_size) || 32, r.round);
+      const offset = matchDates || (days.get(r.tourney_id)?.size ?? 0) > 1 ? 0 : roundDay(r.tourney_level, Number(r.draw_size) || 32, r.round);
       const sc = parseScore(r.score);
       const side = (p: 'winner' | 'loser', s: 'w' | 'l'): Side => ({
         id: nameKey(r[`${p}_name`]), atp: /^[A-Z0-9]{4}$/.test(r[`${p}_id`]) ? r[`${p}_id`] : undefined, name: r[`${p}_name`], ioc: r[`${p}_ioc`], hand: r[`${p}_hand`], ht: num(r[`${p}_ht`]), age: num(r[`${p}_age`]),
