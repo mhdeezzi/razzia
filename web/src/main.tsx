@@ -29,6 +29,9 @@ import { Logo } from './logo.tsx';
 // Simulation en direct : chargée à part, pour ne pas alourdir les programmes.
 const LivePage = lazy(() => import('./live.tsx').then((m) => ({ default: m.LivePage })));
 const LiveMatchPage = lazy(() => import('./live.tsx').then((m) => ({ default: m.LiveMatchPage })));
+// Nouveau site d'accueil en construction (/nvsite) : chargé à part, ne remplace rien.
+const NvSite = lazy(() => import('./nvsite.tsx').then((m) => ({ default: m.NvSite })));
+const isNv = (p: string) => p.replace(/\/$/, '') === '/nvsite';
 
 // Dernier sport ouvert : à l'ouverture du site ou de l'appli (adresse « / »), on revient sur son programme.
 const LAST_SPORT = 'razzia-sport';
@@ -109,11 +112,11 @@ function App() {
     if (sp) try { localStorage.setItem(LAST_SPORT, sp); } catch { /* stockage indisponible */ }
   }, [path]);
   useEffect(() => {
-    document.title = m ? `${m[2]} @ ${m[3]} | Razzia` : LIVE && path.startsWith('/live') ? 'Razzia | Simulation en direct' : path.startsWith('/tennis') ? 'Razzia | Tennis ATP' : path === '/' || path.startsWith('/foot') ? 'Razzia | Football' : path === '/simulations' ? 'Simulations | Razzia' : BILLING && path === '/abonnement' ? 'Abonnement | Razzia' : path === '/paiement' ? 'Paiement | Razzia' : path === '/compte' ? 'Compte | Razzia' : path === '/suivi' ? 'Suivi | Razzia' : landingPage(path) ? 'Razzia | Simule avant de parier' : LEGAL[path] ? `${LEGAL[path].title} | Razzia` : 'Razzia | Simulations NBA';
+    document.title = m ? `${m[2]} @ ${m[3]} | Razzia` : LIVE && path.startsWith('/live') ? 'Razzia | Simulation en direct' : path.startsWith('/tennis') ? 'Razzia | Tennis ATP' : path === '/' || path.startsWith('/foot') ? 'Razzia | Football' : path === '/simulations' ? 'Simulations | Razzia' : BILLING && path === '/abonnement' ? 'Abonnement | Razzia' : path === '/paiement' ? 'Paiement | Razzia' : path === '/compte' ? 'Compte | Razzia' : path === '/suivi' ? 'Suivi | Razzia' : landingPage(path) || isNv(path) ? 'Razzia | Simule avant de parier' : LEGAL[path] ? `${LEGAL[path].title} | Razzia` : 'Razzia | Simulations NBA';
   }, [path]);
   // Site réservé aux abonnés (essai, Premium, à vie). Restent ouverts : la page d'accueil, le compte, le paiement, les
   // formules et les pages légales. Visiteur non connecté : la page d'accueil ; connecté sans abonnement : l'offre.
-  const open = !BILLING || path === '/compte' || path === '/paiement' || path === '/abonnement' || !!LEGAL[path] || !!landingPage(path);
+  const open = !BILLING || path === '/compte' || path === '/paiement' || path === '/abonnement' || !!LEGAL[path] || !!landingPage(path) || isNv(path);
   const gate = open ? 'ok' : !auth.ready || (auth.user && !plan.ready) ? 'wait' : !auth.user ? 'landing' : plan.premium ? 'ok' : 'paywall';
   useEffect(() => {
     if (gate === 'landing' && path !== '/') history.replaceState(history.state, '', '/');
@@ -127,6 +130,15 @@ function App() {
     );
   // Barre du dashboard (sports, Suivi, Compte) pour les abonnés seulement ; les autres ont la barre simple.
   const member = !BILLING || (!!auth.user && plan.ready && plan.premium);
+  if (isNv(path))
+    return (
+      <>
+        <Suspense fallback={null}>
+          <NvSite />
+        </Suspense>
+        <Toasts />
+      </>
+    );
   if (landingPage(path))
     return (
       <>
