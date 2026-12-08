@@ -11,7 +11,7 @@ import './reveal.ts'; // les blocs des fiches s'animent en arrivant à l'écran
 import { listSims, loadProgramme, matchPath, type Programme, type SimEntry } from './data.ts';
 import { MatchPage } from './match.tsx';
 import { SchedulePage } from './schedule.tsx';
-import { TopBar } from './topbar.tsx';
+import { GuestBar, TopBar } from './topbar.tsx';
 import { SlipBar, SuiviPage, TicketWatcher } from './suivipage.tsx';
 import { Toasts } from './toast.tsx';
 import { TennisMatchPage, TennisSchedulePage } from './tennis.tsx';
@@ -125,6 +125,8 @@ function App() {
         <Toasts />
       </>
     );
+  // Barre du dashboard (sports, Suivi, Compte) pour les abonnés seulement ; les autres ont la barre simple.
+  const member = !BILLING || (!!auth.user && plan.ready && plan.premium);
   if (landingPage(path))
     return (
       <>
@@ -134,8 +136,8 @@ function App() {
     );
   return (
     <>
-      <TopBar />
-      <TicketWatcher />
+      {member ? <TopBar /> : <GuestBar signedIn={!!auth.user} />}
+      {member && <TicketWatcher />}
       <main>
         <PageGuard key={path}>
           <Suspense fallback={<div className="page"><span className="sk sk-hero" aria-busy="true" /></div>}>
@@ -143,7 +145,7 @@ function App() {
           </Suspense>
         </PageGuard>
       </main>
-      <SlipBar path={path} />
+      {member && <SlipBar path={path} />}
       <Toasts />
       <footer className="foot">
         <div className="foot-brand">

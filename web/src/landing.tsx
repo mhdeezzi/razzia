@@ -10,7 +10,7 @@ import { teamColor } from './data.ts';
 import { WarpBg } from './shaders.tsx';
 import { Logo as RLogo } from './logo.tsx';
 import './landing.css';
-import { FinalV3, HeroV3, LiveV3, PlansV3, ProofV3, QA_V2, ScrollStory, SIGNUP } from './landinghome.tsx';
+import { FinalV3, HeroV3, LiveV3, PlansV3, ProofV3, QA_V2, ScreensV3, ScrollStory, SIGNUP } from './landinghome.tsx';
 
 const pct = (v: number) => `${Math.round(v * 100)} %`;
 const T = (tri: string, name: string) => ({ tri, name });
@@ -116,24 +116,6 @@ function LiveTicket({ loop = true }: { loop?: boolean }) {
   );
 }
 
-function RingCard({ p = 0.82, title = 'Knicks +8,5' }: { p?: number; title?: string }) {
-  return (
-    <div className="lp-ring">
-      <Ring value={p} format={pct} label="Fréquence" marble={glow(teamColor({ tri: 'NYK' }))} />
-      <div>
-        <h4>
-          <TeamMark team={{ tri: 'NYK' }} size="md" />
-          <span>{title}</span>
-        </h4>
-        <span className="odds-pill">
-          Cote <b>1,23</b>
-        </span>
-        <p className="muted small">Passe dans 20 405 des 25 000 matchs simulés.</p>
-      </div>
-    </div>
-  );
-}
-
 function FeuMini() {
   return (
     <div className="feu-card lp-feu">
@@ -155,28 +137,6 @@ function FeuMini() {
         <span style={{ width: '100%' }} />
       </div>
       <p className="feu-why">En forme : 31,2 pts sur 10 matchs · À domicile</p>
-    </div>
-  );
-}
-
-function MoneyMini() {
-  return (
-    <div className="lp-money">
-      <p className="money-k">Cote Knicks</p>
-      <p className="money-v">
-        1,58<span className="up">↓ depuis 1,72</span>
-      </p>
-      <svg viewBox="0 0 400 90" preserveAspectRatio="none">
-        <defs>
-          <linearGradient id="lpm" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#2272e0" stopOpacity="0.35" />
-            <stop offset="1" stopColor="#2272e0" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <polygon points="0,70 130,62 260,40 400,18 400,90 0,90" fill="url(#lpm)" />
-        <polyline points="0,70 130,62 260,40 400,18" className="money-line" />
-      </svg>
-      <span className="money-tag up">L'argent va sur Knicks</span>
     </div>
   );
 }
@@ -229,15 +189,6 @@ function Cta({ href, children, ghost }: { href: string; children: ReactNode; gho
 
 function Eyebrow({ children }: { children: ReactNode }) {
   return <span className="lp-eyebrow">{children}</span>;
-}
-
-/** Carte à double contour : plaque extérieure fine, cœur noir à l'intérieur. */
-function Bezel({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return (
-    <div className={`lp-bezel ${className}`} data-reveal>
-      <div className="lp-bezel-in">{children}</div>
-    </div>
-  );
 }
 
 function LpNav({ page }: { page: LpPage }) {
@@ -352,41 +303,6 @@ function Proof() {
         <span>matchs rejoués avant chaque coup d’envoi, compos et arbitres du soir compris</span>
       </div>
     </section>
-  );
-}
-
-function Bento() {
-  return (
-    <div className="lp-bento">
-      <Bezel className="lp-b-big">
-        <div className="lp-b-t">
-          <h3>25 000 matchs avant le vrai</h3>
-          <p>Qui gagne, de combien, le score le plus probable, et le pari qui passe le plus souvent.</p>
-        </div>
-        <RingCard />
-      </Bezel>
-      <Bezel className="lp-b-tall">
-        <div className="lp-b-t">
-          <h3>Suivi de tes tickets</h3>
-          <p>Simple ou combiné, cotes relues en direct, chaque sélection cochée toute seule.</p>
-        </div>
-        <LiveTicket />
-      </Bezel>
-      <Bezel>
-        <div className="lp-b-t">
-          <h3>En feu ce soir</h3>
-          <p>Les joueurs partis pour un gros match.</p>
-        </div>
-        <FeuMini />
-      </Bezel>
-      <Bezel>
-        <div className="lp-b-t">
-          <h3>Où va l’argent</h3>
-          <p>La cote du favori depuis l’ouverture.</p>
-        </div>
-        <MoneyMini />
-      </Bezel>
-    </div>
   );
 }
 
@@ -637,7 +553,7 @@ export function Landing({ path }: { path: string }) {
               <Eyebrow>Ce que tu débloques</Eyebrow>
               <h2>Tout pour une soirée de paris lucide.</h2>
             </div>
-            <Bento />
+            <ScreensV3 />
             <div className="lp-more" data-reveal>
               <Link href="/accueil/fonctionnalites" className="lp-link">
                 Toutes les fonctionnalités <ArrowRight size={15} weight="bold" />
@@ -672,7 +588,7 @@ export function Landing({ path }: { path: string }) {
         <>
           <PageHead eyebrow="Fonctionnalités" title={<>Tout ce que<br />Razzia fait.</>} lede="Chaque match rejoué 25 000 fois, possession par possession ou point par point : les paris qui passent le plus souvent, les signaux à connaître, et ton ticket suivi jusqu’au coup de sifflet final." />
           <section className="lp-sec lp-sec-tight">
-            <Bento />
+            <ScreensV3 />
           </section>
           <section className="lp-sec">
             <div className="lp-sec-head" data-reveal>

@@ -1,6 +1,9 @@
 /* MAQUETTE LOCALE : page d'accueil et affiches de pub, dans la DA du site (noir, marbre, capitales serrées). */
 .lp { max-width: 1280px; margin: 0 auto; padding: 18px 24px 40px; }
 .lp-logo { --lh: 30px; }
+/* En haut à gauche : la marque verte seule ; l'écriture « Razzia Rude Ways » reste en bas de page. */
+.lp-nav .lp-logo .logo-full { display: none; }
+.lp-nav .lp-logo .logo-mark { display: block; }
 .lp-nav { position: sticky; top: 12px; z-index: 20; display: flex; align-items: center; gap: 28px; height: 66px; padding: 0 12px 0 20px; border-radius: 24px; background: rgba(12, 12, 14, 0.78); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
 .lp-links { display: flex; gap: 22px; margin-left: 12px; }
 .lp-links a { color: #c9c9cd; font-weight: 500; font-size: 14.5px; }
@@ -111,9 +114,7 @@
   .lp-nav { gap: 12px; height: 58px; border-radius: 20px; padding: 0 8px 0 14px; }
   .lp-links, .lp-nav-r .glass { display: none; }
   .lp-nav .lp-logo { --lh: 30px !important; }
-  .lp-nav .lp-logo .logo-full { display: none; }
-  .lp-nav .lp-logo .logo-mark { display: block; }
-  .lp-hero1, .lp-hero2 { grid-template-columns: minmax(0, 1fr); padding: 30px 20px; min-height: 0; }
+    .lp-hero1, .lp-hero2 { grid-template-columns: minmax(0, 1fr); padding: 30px 20px; min-height: 0; }
   .lp-hero1-stack { transform: none; }
   .lp-hero2-art { min-height: 0; padding: 30px 0; }
   .lp-bento, .lp-feats, .lp-steps ol, .lp-plans { grid-template-columns: minmax(0, 1fr); }
@@ -238,14 +239,14 @@ details[open] .lp-plus::after { transform: rotate(0); }
 /* Sous le capot : ce que le moteur analyse, groupe par groupe. */
 .lp-engine { display: grid; gap: 44px; }
 .lp-engine-t { font: 600 11px var(--sans); letter-spacing: 0.18em; text-transform: uppercase; color: var(--c-green); padding-bottom: 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); margin-bottom: 18px; }
-.lp-engine-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.lp-engine-i { display: grid; gap: 8px; align-content: start; padding: 22px; border-radius: 22px; background: #050506; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.05); }
+.lp-engine-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px 34px; }
+.lp-engine-i { display: grid; gap: 8px; align-content: start; }
 .lp-engine-i span { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); color: #fff; margin-bottom: 6px; }
 .lp-engine-i b { font-size: 16.5px; letter-spacing: -0.01em; }
 .lp-engine-i p { color: var(--text-2); font-size: 14px; line-height: 1.55; }
 /* Données et tests */
-.lp-data { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.lp-data > div { display: grid; gap: 6px; align-content: start; padding: 24px; border-radius: 22px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
+.lp-data { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 30px; }
+.lp-data > div { display: grid; gap: 6px; align-content: start; padding-top: 22px; border-top: 1px solid rgba(255, 255, 255, 0.1); }
 .lp-data b { font: 900 54px/0.95 var(--display); font-stretch: 74%; }
 .lp-data span { font-weight: 600; }
 .lp-data p { color: var(--text-2); font-size: 13.5px; line-height: 1.5; }

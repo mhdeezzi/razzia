@@ -127,7 +127,7 @@ function AuthScreen({ mode, setMode }: { mode: AuthMode; setMode: (m: AuthMode) 
   };
   const titles: Record<AuthMode, [string, string, string]> = {
     in: ['Bon retour', 'Connecte-toi pour retrouver ton suivi et ton bilan.', 'Se connecter'],
-    up: ['Créer un compte', 'Gratuit. Ton suivi de paris et ton bilan, sur tous tes appareils.', 'Créer mon compte'],
+    up: ['Créer un compte', 'D’abord ton compte, puis tes 3 jours d’essai gratuit.', 'Créer mon compte'],
     forgot: ['Mot de passe oublié', 'On t’envoie un lien par e-mail pour le changer.', 'Envoyer le lien'],
     reset: ['Nouveau mot de passe', 'Choisis ton nouveau mot de passe.', 'Enregistrer'],
   };
@@ -138,7 +138,7 @@ function AuthScreen({ mode, setMode }: { mode: AuthMode; setMode: (m: AuthMode) 
       <div className="auth2">
         <aside className="auth-side mesh has-shader">
           <WarpBg c1="#2f9a68" c2="#1f3f6e" />
-          <span className="caps">Razzia · compte gratuit</span>
+          <span className="caps">Razzia · 3 jours d’essai gratuit</span>
           <h2>
             Simule.
             <br />
@@ -151,7 +151,7 @@ function AuthScreen({ mode, setMode }: { mode: AuthMode; setMode: (m: AuthMode) 
               <span><ChartLineUp size={18} /></span>
               <div>
                 <b>25 000 simulations par match</b>
-                <p>NBA et ATP, avec les compos et les cotes du moment.</p>
+                <p>Foot, NBA et tennis, avec les compos et les cotes du moment.</p>
               </div>
             </li>
             <li>
