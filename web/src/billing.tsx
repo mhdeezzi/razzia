@@ -1,6 +1,6 @@
-// Compte (en ligne) : connexion par e-mail avec Supabase. Abonnement : page prête mais pas en ligne (VITE_BILLING=1),
-// paiement pas encore branché ; les prix sont indicatifs, à valider avant l'ouverture.
-import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+// Compte : connexion par e-mail avec Supabase, formule du compte et paiement Stripe (page /paiement). Page Abonnement en
+// ligne avec VITE_BILLING=1.
+import { useEffect, useState, type FormEvent } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from './supabase.ts';
 import { endRecovery, useAuth } from './auth.ts';
@@ -8,129 +8,25 @@ import { isRefunded, ticketState, useTickets } from './suivi.ts';
 import { TicketPill } from './suivipage.tsx';
 import { WarpBg } from './shaders.tsx';
 import {
-  AppleLogo, ArrowUpRight, Bell, CalendarCheck, ChartLineUp, Check, CreditCard, Crown, Envelope, GoogleLogo, Infinity as InfinityIcon,
-  Eye, EyeSlash, Lightning, ListChecks, LockKey, Receipt, Scales, ShieldCheck, SignOut, Sparkle, Star, Trophy, UserCircle,
+  ChartLineUp, CreditCard, Envelope, GoogleLogo,
+  Eye, EyeSlash, Lightning, ListChecks, LockKey, SignOut, Trophy,
 } from '@phosphor-icons/react';
 import { Link, navigate, Segmented } from './ui.tsx';
 import { CONTACT } from './legal.tsx';
+import { PlansV3 } from './landinghome.tsx';
+import { FORMULE_NAME, stripeApi, usePlan } from './plan.ts';
 
-// La page Abonnement n'est en ligne qu'avec VITE_BILLING=1 : sans elle, pas de lien vers les formules.
-const PRICING = import.meta.env.VITE_BILLING === '1';
 
-type Period = 'mois' | 'an';
-interface Plan {
-  id: string;
-  name: string;
-  pitch: string;
-  monthly: number;
-  yearly: number; // prix mensuel en formule annuelle
-  cta: string;
-  popular?: boolean;
-  includes: Array<{ icon: ReactNode; text: string }>;
-}
-
-const PLANS: Plan[] = [
-  {
-    id: 'decouverte', name: 'Découverte', pitch: 'Pour suivre le programme et tester Razzia.', monthly: 0, yearly: 0, cta: 'Commencer',
-    includes: [
-      { icon: <CalendarCheck size={18} />, text: 'Programme NBA et ATP' },
-      { icon: <Sparkle size={18} />, text: '3 simulations par jour' },
-      { icon: <ShieldCheck size={18} />, text: 'Badges du jour' },
-    ],
-  },
-  {
-    id: 'pro', name: 'Razzia Pro', pitch: 'Tout ce qu’il faut pour suivre chaque soirée.', monthly: 9.99, yearly: 7.99, cta: 'Passer à Pro', popular: true,
-    includes: [
-      { icon: <InfinityIcon size={18} />, text: 'Simulations illimitées' },
-      { icon: <Lightning size={18} />, text: 'Toute la soirée en un clic' },
-      { icon: <Scales size={18} />, text: 'Handicaps et paris plus sûrs' },
-      { icon: <ChartLineUp size={18} />, text: 'Comparateur de cotes et bilan complet' },
-    ],
-  },
-  {
-    id: 'elite', name: 'Razzia Elite', pitch: 'Pour tout voir avant tout le monde.', monthly: 24.99, yearly: 19.99, cta: 'Choisir Elite',
-    includes: [
-      { icon: <Check size={18} />, text: 'Tout Razzia Pro' },
-      { icon: <Bell size={18} />, text: 'Alertes : compos, cotes qui bougent, chat noir' },
-      { icon: <Star size={18} />, text: 'Nouveaux sports en avant-première' },
-      { icon: <Crown size={18} />, text: 'Support prioritaire' },
-    ],
-  },
-];
-
-const euros = (v: number) => (v === 0 ? '0 €' : `${v.toFixed(2).replace('.', ',')} €`);
-
-/** Formules d'abonnement : mensuel ou annuel (-20 %), trois cartes, la formule Pro mise en avant. */
+/** Formules (page Abonnement) : les mêmes cartes que la page d'accueil, chaque bouton mène au paiement. */
 export function PricingPage() {
-  const [period, setPeriod] = useState<Period>('mois');
   return (
-    <div className="page">
+    <div className="page lp-app">
       <header className="page-head center">
         <span className="caps">Abonnement</span>
         <h1>Choisis ta formule</h1>
-        <p className="lede">Sans engagement. Change ou arrête quand tu veux.</p>
+        <p className="lede">Premium : 3 jours d’essai gratuit, sans engagement. Ou l’accès à vie, en un seul paiement.</p>
       </header>
-      <div className="pricing-switch">
-        <Segmented<Period>
-          ariaLabel="Facturation"
-          value={period}
-          onChange={setPeriod}
-          options={[
-            { value: 'mois', label: 'Mensuel' },
-            { value: 'an', label: <>Annuel <span className="save">-20 %</span></> },
-          ]}
-        />
-      </div>
-      <div className="plans">
-        {PLANS.map((p, i) => {
-          const price = period === 'an' ? p.yearly : p.monthly;
-          return (
-            <article key={p.id} className={`plan${p.popular ? ' is-popular' : ''}`} style={{ '--i': i } as CSSProperties}>
-              {p.popular && (
-                <span className="plan-flag">
-                  <Lightning size={13} weight="fill" /> Le plus choisi
-                </span>
-              )}
-              <div className="plan-top">
-                <h2>{p.name}</h2>
-                <p className="plan-pitch">{p.pitch}</p>
-                <p className="plan-price">
-                  <b>{euros(price)}</b> <span>/ mois</span>
-                </p>
-                <p className="plan-bill">{price === 0 ? 'Gratuit, pour toujours' : period === 'an' ? `${euros(price * 12)} facturés par an` : 'Facturé chaque mois'}</p>
-                <Link href="/compte" className={`btn glass btn-lg plan-cta${p.popular ? ' glass-brand' : ''}`}>
-                  {p.cta}
-                  {p.popular && <ArrowUpRight size={16} weight="bold" />}
-                </Link>
-              </div>
-              <div className="plan-list">
-                <span className="caps">{p.name} comprend</span>
-                <ul>
-                  {p.includes.map((f) => (
-                    <li key={f.text}>
-                      {f.icon}
-                      {f.text}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </article>
-          );
-        })}
-      </div>
-      <p className="pay-row">
-        <LockKey size={16} weight="bold" /> Paiement sécurisé
-        <span className="pay-chip">
-          <CreditCard size={16} /> Carte
-        </span>
-        <span className="pay-chip">
-          <AppleLogo size={16} weight="fill" /> Apple Pay
-        </span>
-        <span className="pay-chip">
-          <GoogleLogo size={16} weight="bold" /> Google Pay
-        </span>
-      </p>
-      <p className="note center">Prix indicatifs, à valider avant l’ouverture des abonnements.</p>
+      <PlansV3 />
     </div>
   );
 }
@@ -161,7 +57,7 @@ const forgetNext = () => {
   }
 };
 
-/** Compte : connexion, création, mot de passe oublié (Supabase), puis l'espace du compte. Pas encore de paiement. */
+/** Compte : connexion, création, mot de passe oublié (Supabase), puis l'espace du compte (formule, paiement Stripe). */
 export function AccountPage() {
   const { ready, user, recovery } = useAuth();
   const [mode, setMode] = useState<AuthMode>(() => (new URLSearchParams(location.search).get('mode') === 'up' ? 'up' : 'in'));
@@ -356,6 +252,7 @@ const eur = (v: number) => `${v.toLocaleString('fr-FR', { minimumFractionDigits:
 /** Espace du compte : en-tête avec initiale, bilan du suivi, derniers tickets, formule, sécurité. */
 function AccountSpace({ user }: { user: User }) {
   const { tickets } = useTickets(user.id);
+  const { formule } = usePlan();
   const [sent, setSent] = useState<string>();
   const name = (user.email ?? '').split('@')[0];
   const done = (tickets ?? []).filter((t) => t.status !== 'pending');
@@ -381,7 +278,7 @@ function AccountSpace({ user }: { user: User }) {
           </p>
         </div>
         <span className="acct-plan-tag">
-          <Lightning size={14} weight="fill" /> Découverte
+          <Lightning size={14} weight="fill" /> {FORMULE_NAME[formule]}
         </span>
       </header>
       <dl className="acct-stats">
@@ -424,25 +321,7 @@ function AccountSpace({ user }: { user: User }) {
             ))}
           </ul>
         </section>
-        <section className="panel account-card">
-          <span className="caps">Formule</span>
-          <p className="account-plan">
-            <Lightning size={18} weight="fill" /> Découverte
-          </p>
-          <ul className="acct-feats">
-            <li><Check size={15} weight="bold" /> Simulations NBA et ATP</li>
-            <li><Check size={15} weight="bold" /> Suivi des paris et combinés</li>
-            <li><Check size={15} weight="bold" /> Bilan automatique</li>
-          </ul>
-          <p className="muted small">Gratuit. Les abonnements arrivent bientôt.</p>
-          {PRICING && (
-            <div className="account-actions">
-              <Link href="/abonnement" className="btn glass">
-                Voir les formules
-              </Link>
-            </div>
-          )}
-        </section>
+        <PlanCard />
         <section className="panel account-card">
           <span className="caps">Sécurité</span>
           <p className="muted small">Connecté avec {user.email}.</p>
@@ -461,5 +340,65 @@ function AccountSpace({ user }: { user: User }) {
         </section>
       </div>
     </div>
+  );
+}
+
+// Boutons de paiement seulement une fois la clé Stripe mise dans Vercel.
+const PAY = !!import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY;
+const dayFr = (d: string) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+
+/** Formule du compte : Gratuit (liens vers Premium et À vie), essai, Premium ou À vie ; gestion dans l'espace Stripe. */
+function PlanCard() {
+  const { row, formule, ready } = usePlan();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string>();
+  const manage = async () => {
+    setBusy(true);
+    setErr(undefined);
+    try {
+      location.href = (await stripeApi('portail')).url;
+    } catch (e: any) {
+      setErr(e.message);
+      setBusy(false);
+    }
+  };
+  const line =
+    formule === 'vie' ? 'Accès à vie : tout Razzia, pour toujours.'
+    : formule === 'essai' && row?.trial_end ? row.cancel_at_period_end ? `Essai gratuit jusqu’au ${dayFr(row.trial_end)}, puis arrêt (rien ne sera prélevé).` : `Essai gratuit jusqu’au ${dayFr(row.trial_end)}, puis 14,99 € par mois.`
+    : formule === 'premium' && row?.period_end ? row.cancel_at_period_end ? `Premium jusqu’au ${dayFr(row.period_end)}, puis arrêt.` : `14,99 € par mois · prochain prélèvement le ${dayFr(row.period_end)}.`
+    : row?.status === 'past_due' ? 'Le dernier paiement n’est pas passé : mets ta carte à jour pour garder Premium.'
+    : 'Un match par sport et par jour, le bilan public.';
+  return (
+    <section className="panel account-card">
+      <span className="caps">Formule</span>
+      <p className="account-plan">
+        <Lightning size={18} weight="fill" /> {ready ? FORMULE_NAME[formule] : '…'}
+      </p>
+      <p className="muted small">{line}</p>
+      <div className="account-actions">
+        {PAY && formule === 'gratuit' && (
+          <>
+            <Link href="/paiement?formule=premium" className="btn btn-primary">
+              {row?.essai_utilise ? 'Passer Premium' : 'Essayer Premium 3 jours'}
+            </Link>
+            <Link href="/paiement?formule=vie" className="btn glass">
+              Accès à vie
+            </Link>
+          </>
+        )}
+        {PAY && formule !== 'gratuit' && formule !== 'vie' && (
+          <Link href="/paiement?formule=vie" className="btn glass">
+            Passer à vie
+          </Link>
+        )}
+        {row?.customer && (
+          <button className="btn glass" onClick={() => void manage()} disabled={busy}>
+            {busy && <span className="spin" />}
+            <CreditCard size={16} /> {formule === 'gratuit' || formule === 'vie' ? 'Factures' : 'Gérer ou résilier'}
+          </button>
+        )}
+      </div>
+      {err && <p className="auth-msg" role="alert">{err}</p>}
+    </section>
   );
 }

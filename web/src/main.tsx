@@ -18,6 +18,7 @@ import { TennisMatchPage, TennisSchedulePage } from './tennis.tsx';
 import { FootMatchPage, FootSchedulePage } from './foot.tsx';
 import { Empty, LIVE, Link, TeamMark, useLocation } from './ui.tsx';
 import { AccountPage, PricingPage } from './billing.tsx';
+import { PaymentPage } from './paiement.tsx';
 import { Landing, landingPage } from './landing.tsx';
 import { LEGAL, LegalLinks, LegalPage, NotFound } from './legal.tsx';
 import { Logo } from './logo.tsx';
@@ -85,6 +86,8 @@ function App() {
     <SimsPage />
   ) : BILLING && path === '/abonnement' ? (
     <PricingPage />
+  ) : path === '/paiement' ? (
+    <PaymentPage />
   ) : path === '/compte' ? (
     <AccountPage />
   ) : path === '/suivi' ? (
@@ -101,7 +104,7 @@ function App() {
     if (sp) try { localStorage.setItem(LAST_SPORT, sp); } catch { /* stockage indisponible */ }
   }, [path]);
   useEffect(() => {
-    document.title = m ? `${m[2]} @ ${m[3]} | Razzia` : LIVE && path.startsWith('/live') ? 'Razzia | Simulation en direct' : path.startsWith('/tennis') ? 'Razzia | Tennis ATP' : path === '/' || path.startsWith('/foot') ? 'Razzia | Football' : path === '/simulations' ? 'Simulations | Razzia' : BILLING && path === '/abonnement' ? 'Abonnement | Razzia' : path === '/compte' ? 'Compte | Razzia' : path === '/suivi' ? 'Suivi | Razzia' : landingPage(path) ? 'Razzia | Simule avant de parier' : LEGAL[path] ? `${LEGAL[path].title} | Razzia` : 'Razzia | Simulations NBA';
+    document.title = m ? `${m[2]} @ ${m[3]} | Razzia` : LIVE && path.startsWith('/live') ? 'Razzia | Simulation en direct' : path.startsWith('/tennis') ? 'Razzia | Tennis ATP' : path === '/' || path.startsWith('/foot') ? 'Razzia | Football' : path === '/simulations' ? 'Simulations | Razzia' : BILLING && path === '/abonnement' ? 'Abonnement | Razzia' : path === '/paiement' ? 'Paiement | Razzia' : path === '/compte' ? 'Compte | Razzia' : path === '/suivi' ? 'Suivi | Razzia' : landingPage(path) ? 'Razzia | Simule avant de parier' : LEGAL[path] ? `${LEGAL[path].title} | Razzia` : 'Razzia | Simulations NBA';
   }, [path]);
   // Page d'accueil payante : cachée (aucun lien), visible seulement en tapant /accueil, en attendant de l'activer.
   if (landingPage(path))

@@ -111,7 +111,7 @@ export function HeroV3() {
         </Btn>
       </div>
       <p className="lp-trial lp-in" style={{ '--d': 4 } as CSSProperties}>
-        Gratuit pour toujours · Premium sans engagement
+        Premium : 3 jours d’essai gratuit · sans engagement
       </p>
       <div className="lh3-fan" aria-hidden="true">
         <Phone src={atp} className="lh3-f l" />
@@ -331,7 +331,7 @@ export function LiveV3() {
   );
 }
 
-const PLANS: Array<{ id: string; name: string; price: string; unit: string; sub: string; pitch: string; items: Array<[boolean, ReactNode]>; cta: string; top?: boolean; tag?: string }> = [
+export const PLANS: Array<{ id: string; name: string; price: string; unit: string; sub: string; pitch: string; items: Array<[boolean, ReactNode]>; cta: string; top?: boolean; tag?: string }> = [
   {
     id: 'free', name: 'Gratuit', price: '0', unit: '€', sub: 'Pour toujours', pitch: 'Pour découvrir Razzia.', cta: 'Commencer gratuitement',
     items: [
@@ -344,7 +344,7 @@ const PLANS: Array<{ id: string; name: string; price: string; unit: string; sub:
     ],
   },
   {
-    id: 'premium', name: 'Premium', price: '14,99', unit: '€/mois', sub: 'Sans engagement, résiliable en un clic', pitch: 'Tous les matchs, tous les paris.', cta: 'Passer Premium', top: true, tag: 'Recommandé',
+    id: 'premium', name: 'Premium', price: '14,99', unit: '€/mois', sub: '3 jours d’essai gratuit, puis sans engagement', pitch: 'Tous les matchs, tous les paris.', cta: 'Essayer 3 jours gratuits', top: true, tag: 'Recommandé',
     items: [
       [true, <><b>Tous les matchs</b> des trois sports, matchs phares compris</>],
       [true, 'Toute la journée simulée en un clic'],
@@ -358,7 +358,7 @@ const PLANS: Array<{ id: string; name: string; price: string; unit: string; sub:
     ],
   },
   {
-    id: 'life', name: 'À vie', price: '149', unit: '€', sub: 'Un seul paiement, jamais d’abonnement', pitch: 'Tout Premium, pour toujours.', cta: 'Prendre l’accès à vie', tag: 'Le prix de 10 mois',
+    id: 'life', name: 'À vie', price: '149', unit: '€', sub: 'Un seul paiement, sans essai ni abonnement', pitch: 'Tout Premium, pour toujours.', cta: 'Prendre l’accès à vie', tag: 'Le prix de 10 mois',
     items: [
       [true, <><b>Tout Premium</b>, sans limite de durée</>],
       [true, 'La simulation en direct incluse dès sa sortie'],
@@ -390,7 +390,7 @@ export function PlansV3() {
               </p>
               <p className="lh-plan-sub">{p.sub}</p>
               <p className="lh-plan-pitch">{p.pitch}</p>
-              <Btn href={SIGNUP} ghost={!p.top}>
+              <Btn href={p.id === 'free' ? SIGNUP : `/paiement?formule=${p.id === 'life' ? 'vie' : 'premium'}`} ghost={!p.top}>
                 {p.cta}
               </Btn>
               <ul>
@@ -418,6 +418,7 @@ export const QA_V2: Array<[string, string]> = [
   ['Est-ce que ça marche vraiment ?', 'Le bilan est public et compte tout, même les ratés : les chiffres du jour sont en haut de la page d’accueil et sous chaque programme, sport par sport. Les règles ont aussi été testées sur les deux saisons précédentes, sur des matchs que le moteur n’avait jamais vus.'],
   ['Comment Razzia utilise les cotes ?', 'Les cotes servent de repère : la probabilité affichée mêle le moteur et le marché selon la confiance. Un pari est « Value » quand il passe dans au moins 65 % des simulations avec une cote du marché d’au moins 1,35. Tu vois aussi de quel côté va l’argent.'],
   ['Razzia prend-il mes paris ?', 'Non. Razzia analyse les matchs. Tu joues chez ton bookmaker, Razzia t’aide à choisir et suit ton ticket.'],
+  ['Comment marche l’essai gratuit ?', 'Premium commence par 3 jours gratuits, une fois par compte. La carte est demandée au début, mais rien n’est prélevé pendant l’essai : résilie avant la fin en un clic depuis ton compte et tu ne paies rien. L’accès à vie est un paiement unique, sans essai.'],
   ['Je peux arrêter quand je veux ?', 'Oui. Premium est sans engagement : l’abonnement s’arrête à la fin du mois en cours, en un clic.'],
   ['C’est réservé aux majeurs ?', 'Oui, Razzia est réservé aux plus de 18 ans. Jouer comporte des risques : endettement, dépendance. Appelle le 09 74 75 13 13 (appel non surtaxé) si besoin.'],
 ];
