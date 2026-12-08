@@ -110,12 +110,12 @@
 .nv-hero { position: relative; height: 100svh; min-height: 620px; overflow: hidden; background: #b8c7c4; }
 .nv-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 80%; animation: nv-zoom 2.6s var(--nv-ease) both; }
 @keyframes nv-zoom { from { transform: scale(1.06); } }
-.nv-hero::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 70% at 0% 100%, rgba(8, 24, 28, 0.55) 0%, rgba(8, 24, 28, 0) 62%); }
+.nv-hero::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(60% 40% at 0% 100%, rgba(8, 24, 28, 0.35) 0%, rgba(8, 24, 28, 0) 70%); }
 .nv-hero-low { position: absolute; left: 0; right: 0; top: 64%; bottom: 0; }
-.nv-hero-copy { position: absolute; z-index: 1; left: clamp(20px, 4vw, 56px); right: clamp(20px, 4vw, 56px); bottom: clamp(32px, 7vh, 72px); max-width: 780px; }
-.nv-hero h1 { color: #fff; font-size: clamp(40px, 5.4vw, 82px); line-height: 1.02; letter-spacing: -0.045em; }
+.nv-hero-copy { position: absolute; z-index: 1; left: clamp(20px, 4vw, 56px); right: clamp(20px, 4vw, 56px); bottom: clamp(28px, 6vh, 56px); max-width: 560px; }
+.nv-hero h1 { color: #fff; font-size: clamp(30px, 3.4vw, 52px); line-height: 1.06; letter-spacing: -0.04em; }
 .nv-hero h1 span { display: block; }
-.nv-hero-copy > p { margin: 18px 0 28px; max-width: 46ch; color: rgba(255, 255, 255, 0.88); font: 500 clamp(16px, 1.3vw, 19px)/1.45 var(--nv-sans); letter-spacing: -0.015em; }
+.nv-hero-copy > p { margin: 12px 0 20px; max-width: 44ch; color: rgba(255, 255, 255, 0.9); font: 500 clamp(14px, 1.05vw, 16px)/1.45 var(--nv-sans); letter-spacing: -0.01em; }
 .nv-cta { display: flex; flex-wrap: wrap; gap: 12px; }
 .nv-line { animation: nv-up 0.9s var(--nv-ease) both; animation-delay: calc(0.3s + var(--d, 0) * 90ms); }
 @keyframes nv-up { from { opacity: 0; transform: translateY(18px); } }
@@ -131,7 +131,7 @@
 .nv-mirror {
   --m: var(--m-pc);
   position: absolute;
-  inset: -110px 0 auto;
+  inset: 0 0 auto;
   z-index: -1;
   height: min(78vh, 720px);
   background-image: var(--m);
@@ -139,10 +139,10 @@
   background-position: center bottom;
   background-repeat: no-repeat;
   transform: scaleY(-1);
-  filter: blur(24px) brightness(0.85) saturate(1.1);
-  /* Retourné : le bas du masque est le haut à l'écran. Il déborde sur le bas de la photo pour fondre la jointure. */
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 62%, #000 82%, transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 62%, #000 82%, transparent 100%);
+  filter: blur(14px) brightness(0.85) saturate(1.1);
+  /* Retourné : le bas du masque est le haut à l'écran. La photo reste nette jusqu'en bas, le reflet commence après. */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 70%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 70%);
   pointer-events: none;
 }
 .nv-feats { max-width: 1200px; margin: 0 auto; padding: clamp(96px, 14vh, 150px) clamp(20px, 4vw, 48px) 20px; }
@@ -283,10 +283,8 @@
 .nv-a > div { overflow: hidden; }
 .nv-a p { max-width: 62ch; padding-bottom: 22px; font: 400 16px/1.6 var(--nv-sans); color: rgba(16, 23, 25, 0.74); }
 
-/* ——— Fin : la photo revient, le ciel se fond dans le fond clair des questions ——— */
-.nv-final { position: relative; display: flex; align-items: flex-end; height: min(90svh, 860px); min-height: 540px; overflow: hidden; background: var(--nv-sand); }
-.nv-final img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 90%; }
-.nv-final::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(180deg, var(--nv-sand) 0%, rgba(214, 211, 199, 0) 32%), radial-gradient(120% 70% at 0% 100%, rgba(8, 24, 28, 0.6) 0%, rgba(8, 24, 28, 0) 62%); }
+/* Fin : pas de photo, le fond clair redescend vers le bleu nuit de la vallée. */
+.nv-final { position: relative; display: flex; align-items: flex-end; height: min(80svh, 760px); min-height: 480px; overflow: hidden; background: linear-gradient(180deg, var(--nv-sand) 0%, #bccbc7 22%, #8da6a8 42%, #425b5e 64%, #1a363c 84%, var(--nv-deep) 100%); }
 .nv-final-low { position: absolute; left: 0; right: 0; top: 50%; bottom: 0; }
 .nv-final-copy { position: relative; z-index: 2; padding: 0 clamp(20px, 4vw, 56px) clamp(40px, 8vh, 80px); }
 .nv-final h2 { margin-bottom: 28px; color: #fff; font-size: clamp(44px, 6vw, 92px); line-height: 1; letter-spacing: -0.05em; }
@@ -347,9 +345,8 @@
   .nv-proof-row div + div { border-left: 0; border-top: 1px solid rgba(255, 255, 255, 0.12); }
   .nv-price { font-size: 56px; }
   .nv-q button { font-size: 17px; }
-  .nv-final { height: 78svh; }
-  .nv-final img { object-position: 30% 90%; }
-}
+  .nv-final { height: 70svh; }
+  }
 @media (prefers-reduced-motion: reduce) {
   .nv-photo img, .nv-line, .nv-menu { animation: none; }
   .nv [data-in], .nv-note, .nv-chip-bar i, .nv-a { transition: none; }

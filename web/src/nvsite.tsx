@@ -160,8 +160,8 @@ function Hero() {
           Razzia rejoue chaque match avant le coup d’envoi : qui gagne, de combien, et quel pari passe le plus souvent.
         </p>
         <div className="nv-cta nv-line" style={{ '--d': 3 } as CSSProperties}>
-          <Btn href={SIGNUP}>Essayer 3 jours gratuits</Btn>
-          <Btn href="#fonctionnalites" kind="glass">
+          <Btn href={SIGNUP} small>Essayer 3 jours gratuits</Btn>
+          <Btn href="#fonctionnalites" kind="glass" small>
             Voir comment
           </Btn>
         </div>
@@ -400,7 +400,6 @@ function Faq() {
 function Final() {
   return (
     <section className="nv-final" data-tone="light">
-      <img src={falaise} srcSet={`${falaise1280} 1280w, ${falaise} 2560w, ${falaise4k} 3840w`} sizes="100vw" alt="" loading="lazy" decoding="async" />
       <i className="nv-final-low" data-tone="dark" aria-hidden="true" />
       <div className="nv-final-copy" data-in>
         <h2>
