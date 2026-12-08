@@ -226,7 +226,7 @@ function Nav() {
 
 // ——— La photo du haut, affichée pixel pour pixel ———
 // Un navigateur adoucit une photo dès qu'il doit la réduire, même un peu (Chrome surtout). La photo existe donc en
-// 18 largeurs (et en cadrage vertical pour téléphone, en 11 hauteurs), tirées de l'original 5 400 px : on prend celle
+// 18 largeurs (et en cadrage carré pour téléphone, en 9 tailles), tirées de l'original 5 400 px : on prend celle
 // qui couvre l'écran à sa résolution réelle, avec un peu de marge pour l'entrée, et on la pose au pixel près.
 // Une fois l'entrée finie, chaque pixel affiché est un pixel du fichier.
 const HERO = import.meta.glob<string>('./assets/nv/hero/*.avif', { eager: true, query: '?url', import: 'default' });
@@ -255,7 +255,8 @@ function frameFor(hw: number, hh: number): Frame {
   const k = Math.max(1, need / c.w); // agrandie seulement si l'écran dépasse la plus grande (au-delà de 5K)
   const bw = Math.round(c.w * k), bh = Math.round(c.h * k);
   // Cadrage : le bas de la vallée sur ordinateur ; plus à droite sur un écran en hauteur, pour garder l'homme.
-  const ox = tel ? 0.5 : hw / hh < 1.2 ? 0.74 : 0.5, oy = tel ? 0.5 : 0.8;
+  // Téléphone : la photo (moitié droite, sans le haut du ciel) est calée en bas, sur la falaise et le personnage.
+  const ox = tel ? 0.5 : hw / hh < 1.2 ? 0.74 : 0.5, oy = tel ? 1 : 0.8;
   // Le prolongement couvre toute la largeur de l'original ; la photo téléphone n'en est que la moitié droite.
   const ew = Math.round(tel ? bw * 2 : bw), ex = tel ? -Math.round(bw) : 0;
   return {
