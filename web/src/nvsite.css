@@ -13,12 +13,9 @@
   overflow-x: clip;
 }
 .nv > main { max-width: none; margin: 0; padding: 0; }
-.nv h1, .nv h2, .nv h3 { font-family: var(--nv-sans); font-weight: 500; }
-/* Titres : un peu plus épais, bords arrondis (filtre SVG #nv-round). */
-.nv h1, .nv h2 { font-weight: 550; filter: url(#nv-round); }
-.nv-final h2, .nv-price span { filter: url(#nv-round-l); }
-.nv-price span { display: inline-block; }
-.nv-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.nv h1, .nv h2, .nv h3 { font-family: var(--nv-sans); font-weight: 500; text-wrap: balance; }
+/* La photo reste en place ; tout le reste de la page défile par-dessus. */
+.nv > main > :not(.nv-hero) { position: relative; z-index: 1; }
 .nv ul { list-style: none; margin: 0; padding: 0; }
 
 /* ——— Boutons repris de Wensity ——— */
@@ -75,7 +72,6 @@
 
 /* ——— Menu : transparent, noir sur fond clair, blanc sur fond sombre ——— */
 .nv-nav {
-  --c: #fff;
   position: fixed;
   inset: 0 0 auto;
   z-index: 50;
@@ -83,18 +79,20 @@
   align-items: center;
   height: 72px;
   padding: 0 clamp(18px, 3.4vw, 48px);
-  color: var(--c);
-  transition: color 0.35s ease;
 }
-.nv-nav.on-light { --c: #0e1416; }
-/* Logo de base (les deux demi-disques) en blanc ; il passe en noir sur fond clair, comme le menu. */
+/* Chaque élément lit ce qu'il a juste sous lui (data-on, posé par useAdaptiveTone) : blanc sur du foncé, noir sur du clair. */
+.nv-nav [data-adapt] { color: #fff; transition: color 0.3s ease; }
+.nv-nav [data-adapt][data-on='light'] { color: #0e1416; }
+/* Logo de base (les deux demi-disques) en blanc ; il passe en noir sur fond clair, comme le reste. */
 .nv-mark { display: block; padding: 4px 0; }
-.nv-mark img { display: block; width: auto; height: 30px; transition: filter 0.35s ease; }
-.nv-nav.on-light .nv-mark img { filter: brightness(0.08); }
+.nv-mark img { display: block; width: auto; height: 30px; transition: filter 0.3s ease; }
+.nv-mark[data-on='light'] img { filter: brightness(0.08); }
 .nv-links { position: absolute; left: 50%; transform: translateX(-50%); display: flex; gap: 32px; }
-.nv-links a, .nv-login { color: var(--c); font: 500 15px var(--nv-sans); letter-spacing: -0.01em; opacity: 0.85; transition: opacity 0.2s ease, color 0.35s ease; }
+.nv-links a, .nv-login { font: 500 15px var(--nv-sans); letter-spacing: 0; opacity: 0.88; transition: opacity 0.2s ease, color 0.3s ease; }
+.nv-login { color: inherit; }
+.nv-login-w { display: inline-flex; }
 .nv-nav-r { margin-left: auto; display: flex; align-items: center; gap: 20px; }
-.nv-burger { display: none; width: 40px; height: 40px; place-items: center; border: 0; border-radius: 10px; background: none; color: var(--c); cursor: pointer; transition: color 0.35s ease; }
+.nv-burger { display: none; width: 40px; height: 40px; place-items: center; border: 0; border-radius: 10px; background: none; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) {
   .nv-links a:hover, .nv-login:hover { opacity: 1; }
 }
@@ -118,52 +116,42 @@
 @keyframes nv-pop { from { opacity: 0; transform: scale(0.96) translateY(-6px); } }
 
 /* ——— Haut de page : la photo plein écran, slogan en bas à gauche ——— */
-.nv-hero { position: relative; height: 100svh; min-height: 620px; overflow: hidden; background: #b8c7c4; }
-.nv-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 80%; }
+.nv-hero { position: sticky; top: 0; z-index: 0; height: 100svh; min-height: 620px; overflow: hidden; background: var(--nv-deep); }
+/* Entrée : la photo apparaît et avance doucement vers nous, comme un travelling avant. */
+.nv-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 80%; transform-origin: 50% 62%; animation: nv-in 1.1s ease-out both, nv-push 3.2s var(--nv-ease) both; }
+@keyframes nv-in { from { opacity: 0; } }
+@keyframes nv-push { from { transform: scale(1); } to { transform: scale(1.06); } }
 .nv-hero::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(60% 40% at 0% 100%, rgba(8, 24, 28, 0.35) 0%, rgba(8, 24, 28, 0) 70%); }
-.nv-hero-low { position: absolute; left: 0; right: 0; top: 64%; bottom: 0; }
 .nv-hero-copy { position: absolute; z-index: 1; left: clamp(20px, 4vw, 56px); right: clamp(20px, 4vw, 56px); bottom: clamp(28px, 6vh, 56px); max-width: 560px; }
-.nv-hero h1 { color: #fff; font-size: clamp(30px, 3.4vw, 52px); line-height: 1.06; letter-spacing: -0.04em; }
+.nv-hero h1 { color: #fff; font-size: clamp(30px, 3.4vw, 52px); line-height: 1.06; letter-spacing: -0.035em; }
 .nv-hero h1 span { display: block; }
-.nv-hero-copy > p { margin: 12px 0 20px; max-width: 44ch; color: rgba(255, 255, 255, 0.9); font: 500 clamp(14px, 1.05vw, 16px)/1.45 var(--nv-sans); letter-spacing: -0.01em; }
+.nv-hero-copy > p { margin: 12px 0 20px; max-width: 44ch; color: rgba(255, 255, 255, 0.92); font: 500 clamp(14px, 1.05vw, 16px)/1.5 var(--nv-sans); letter-spacing: 0; }
 .nv-cta { display: flex; flex-wrap: wrap; gap: 12px; }
 .nv-line { animation: nv-up 0.9s var(--nv-ease) both; animation-delay: calc(0.3s + var(--d, 0) * 90ms); }
 @keyframes nv-up { from { opacity: 0; transform: translateY(18px); } }
 
-/* ——— La suite de la photo : son reflet flouté, puis le bleu nuit du fond de la vallée ——— */
-.nv-flow {
-  position: relative;
-  isolation: isolate;
-  background:
-    linear-gradient(180deg, rgba(11, 27, 32, 0) 0, var(--nv-deep) 560px),
-    linear-gradient(90deg, #17343a 0%, #17343a 64%, #3d3028 80%, #5d4132 100%);
-}
-.nv-mirror {
-  --m: var(--m-pc);
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: -1;
-  height: min(78vh, 720px);
-  background-image: var(--m);
-  background-size: 100% auto;
-  background-position: center bottom;
-  background-repeat: no-repeat;
-  transform: scaleY(-1);
-  filter: blur(14px) brightness(0.85) saturate(1.1);
-  /* Retourné : le bas du masque est le haut à l'écran. La photo reste nette jusqu'en bas, le reflet commence après. */
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 70%);
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 70%);
-  pointer-events: none;
-}
-.nv-feats { max-width: 1200px; margin: 0 auto; padding: clamp(96px, 14vh, 150px) clamp(20px, 4vw, 48px) 20px; }
+/* ——— La suite de la photo : elle reste en place et se dissout sous un flou qui monte par paliers, puis le bleu nuit de la vallée ——— */
+.nv-flow { background: linear-gradient(to bottom, transparent calc(110svh - 1px), var(--nv-deep) calc(110svh - 1px)); }
+/* Le voile : mêmes repères que FADE dans nvsite.tsx (0 → 0, 30 % → 0,3, 60 % → 0,78, 85 % → 1). */
+.nv-fade { height: 110svh; pointer-events: none; background: linear-gradient(to bottom, rgba(11, 27, 32, 0) 0%, rgba(11, 27, 32, 0.3) 30%, rgba(11, 27, 32, 0.78) 60%, #0b1b20 85%); }
+/* Quatre couches de flou de plus en plus fort, chacune révélée un peu plus bas : le flou monte sans marche visible.
+   Elles restent à la taille de l'écran, dans la photo ; seul leur masque suit le haut du bloc qui monte. */
+.nv-blur { display: none; position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.nv-hero[data-blur] .nv-blur { display: block; }
+.nv-blur i { --g: linear-gradient(to bottom, transparent var(--a), #000 var(--b)); position: absolute; inset: 0; -webkit-backdrop-filter: blur(var(--r)); backdrop-filter: blur(var(--r)); -webkit-mask: var(--g) 0 var(--ft, 100vh) / 100% var(--fh, 110vh) no-repeat; mask: var(--g) 0 var(--ft, 100vh) / 100% var(--fh, 110vh) no-repeat; }
+.nv-blur i:nth-child(1) { --r: 2px; --a: 0%; --b: 22%; }
+.nv-blur i:nth-child(2) { --r: 6px; --a: 12%; --b: 40%; }
+.nv-blur i:nth-child(3) { --r: 16px; --a: 28%; --b: 58%; }
+.nv-blur i:nth-child(4) { --r: 36px; --a: 45%; --b: 78%; }
+.nv-feats { position: relative; max-width: 1200px; margin: -45svh auto 0; padding: clamp(96px, 14vh, 150px) clamp(20px, 4vw, 48px) 20px; }
 .nv-head { display: grid; justify-items: center; gap: 14px; text-align: center; margin: 0 auto clamp(24px, 5vh, 56px); }
-.nv-head h2 { max-width: 17ch; font-size: clamp(34px, 4.2vw, 60px); line-height: 1.04; letter-spacing: -0.045em; }
+.nv-head h2 { max-width: 20ch; font-size: clamp(34px, 4.2vw, 60px); line-height: 1.05; letter-spacing: -0.035em; }
 .nv-head p { max-width: 52ch; font: 400 17px/1.55 var(--nv-sans); color: rgba(255, 255, 255, 0.7); }
 .nv-kicker { display: inline-flex; align-items: center; gap: 10px; font: 500 13.5px var(--nv-sans); letter-spacing: 0; color: rgba(255, 255, 255, 0.62); }
 .nv-kicker i { font: 500 12.5px var(--mono); font-style: normal; color: var(--nv-green); }
 
 .nv-feat { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: clamp(32px, 6vw, 96px); padding: clamp(48px, 9vh, 100px) 0; }
-.nv-feat-copy h2 { margin: 16px 0 18px; font-size: clamp(30px, 3.3vw, 48px); line-height: 1.06; letter-spacing: -0.04em; }
+.nv-feat-copy h2 { margin: 16px 0 18px; font-size: clamp(30px, 3.3vw, 48px); line-height: 1.06; letter-spacing: -0.035em; }
 .nv-feat-copy > p { max-width: 46ch; font: 400 17px/1.6 var(--nv-sans); color: rgba(255, 255, 255, 0.72); }
 .nv-feat-copy ul { display: grid; gap: 11px; margin-top: 26px; }
 .nv-feat-copy li { display: flex; gap: 11px; font: 500 15px/1.45 var(--nv-sans); color: rgba(255, 255, 255, 0.86); }
@@ -237,14 +225,11 @@
 .nv-proof-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid rgba(255, 255, 255, 0.12); }
 .nv-proof-row div { display: grid; gap: 8px; padding: 30px 12px 0; }
 .nv-proof-row div + div { border-left: 1px solid rgba(255, 255, 255, 0.12); }
-.nv-proof-row b { font: 500 clamp(40px, 5vw, 68px)/1 var(--nv-sans); letter-spacing: -0.05em; }
+.nv-proof-row b { font: 500 clamp(40px, 5vw, 68px)/1 var(--nv-sans); letter-spacing: -0.045em; }
 .nv-proof-row span { font: 400 14.5px var(--nv-sans); color: rgba(255, 255, 255, 0.66); }
 
 /* ——— La remontée : du fond de la vallée vers le ciel de la photo ——— */
 .nv-rise { position: relative; height: clamp(240px, 38vh, 420px); background: linear-gradient(180deg, var(--nv-deep) 0%, #1a363c 24%, #425b5e 50%, #8da6a8 74%, #bccbc7 100%); }
-.nv-rise i { position: absolute; left: 0; right: 0; }
-.nv-rise i:first-child { top: 0; height: 62%; }
-.nv-rise i:last-child { top: 62%; bottom: 0; }
 
 /* ——— Tarifs, sur le ciel ——— */
 .nv-plans { padding: 24px clamp(20px, 4vw, 48px) clamp(80px, 12vh, 130px); color: var(--nv-ink); background: linear-gradient(180deg, #bccbc7 0%, #cfd4cb 38%, var(--nv-sand) 100%); scroll-margin-top: 20px; }
@@ -259,7 +244,7 @@
 .nv-plan-veil { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(160deg, rgba(4, 12, 14, 0.62) 0%, rgba(4, 12, 14, 0.38) 45%, rgba(4, 12, 14, 0.55) 100%); }
 .nv-plan.is-life .nv-plan-veil { background: linear-gradient(160deg, rgba(14, 8, 4, 0.6) 0%, rgba(14, 8, 4, 0.34) 45%, rgba(14, 8, 4, 0.55) 100%); }
 .nv-plan h3 { font-size: 20px; letter-spacing: -0.02em; }
-.nv-price { margin: 8px 0 2px; font: 500 64px/1 var(--nv-sans); letter-spacing: -0.05em; }
+.nv-price { margin: 8px 0 2px; font: 500 64px/1 var(--nv-sans); letter-spacing: -0.045em; }
 .nv-price small { margin-left: 6px; font-size: 18px; letter-spacing: -0.01em; opacity: 0.7; }
 .nv-plan-sub { margin-bottom: 18px; font: 400 14.5px/1.45 var(--nv-sans); opacity: 0.72; }
 .nv-plan .nv-btn { width: 100%; margin-bottom: 14px; }
@@ -298,9 +283,8 @@
 
 /* Fin : pas de photo, le fond clair redescend vers le bleu nuit de la vallée. */
 .nv-final { position: relative; display: flex; align-items: flex-end; height: min(80svh, 760px); min-height: 480px; overflow: hidden; background: linear-gradient(180deg, var(--nv-sand) 0%, #bccbc7 22%, #8da6a8 42%, #425b5e 64%, #1a363c 84%, var(--nv-deep) 100%); }
-.nv-final-low { position: absolute; left: 0; right: 0; top: 50%; bottom: 0; }
 .nv-final-copy { position: relative; z-index: 2; padding: 0 clamp(20px, 4vw, 56px) clamp(40px, 8vh, 80px); }
-.nv-final h2 { margin-bottom: 28px; color: #fff; font-size: clamp(44px, 6vw, 92px); line-height: 1; letter-spacing: -0.05em; }
+.nv-final h2 { margin-bottom: 28px; color: #fff; font-size: clamp(44px, 6vw, 92px); line-height: 1; letter-spacing: -0.045em; }
 
 /* ——— Pied de page ——— */
 .nv-foot { padding: 56px clamp(20px, 4vw, 48px) 40px; background: var(--nv-deep); }
@@ -335,7 +319,7 @@
 
 /* ——— Téléphone et tablette ——— */
 @media (max-width: 900px) {
-  .nv-links, .nv-login, .nv-wide { display: none; }
+  .nv-links, .nv-login-w, .nv-wide { display: none; }
   .nv-burger { display: grid; }
   .nv-nav-r { gap: 8px; }
   .nv-feat { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 44px 0; }
@@ -349,7 +333,6 @@
   .nv-head-left { position: static; }
 }
 @media (max-width: 700px) {
-  .nv-mirror { --m: var(--m-tel); }
   .nv-photo img { object-position: 50% 50%; }
   .nv-hero-copy > p { margin: 14px 0 22px; }
   .nv-cta .nv-btn { flex: 1 1 auto; }
@@ -362,5 +345,6 @@
   }
 @media (prefers-reduced-motion: reduce) {
   .nv-line, .nv-menu { animation: none; }
+  .nv-photo img { animation: nv-in 0.6s ease-out both; }
   .nv [data-in], .nv-note, .nv-chip-bar i, .nv-a { transition: none; }
 }
