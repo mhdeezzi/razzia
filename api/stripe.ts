@@ -12,6 +12,8 @@ const SB = process.env.VITE_SUPABASE_URL ?? process.env.SUPABASE_URL ?? '';
 const ANON = process.env.VITE_SUPABASE_ANON_KEY ?? '';
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY ?? '';
 const SITE = 'https://razzia.me';
+// Clé de service Supabase : ancienne (JWT, aussi en Authorization) ou nouvelle (sb_secret_…, seulement en apikey).
+const SB_HEAD: Record<string, string> = SERVICE.startsWith('sb_') ? { apikey: SERVICE } : { apikey: SERVICE, Authorization: `Bearer ${SERVICE}` };
 const TRIAL_DAYS = 3;
 
 const PRICES = {
@@ -48,17 +50,17 @@ async function stripe(path: string, body?: Record<string, unknown>, method = bod
 
 /** Table abonnements (une ligne par compte), écrite seulement ici avec la clé de service. */
 async function row(uid: string): Promise<any | undefined> {
-  const r = await fetch(`${SB}/rest/v1/abonnements?user_id=eq.${uid}&select=*`, { headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}` } });
-  if (!r.ok) throw new Error(`Supabase ${r.status} : table abonnements absente ?`);
+  const r = await fetch(`${SB}/rest/v1/abonnements?user_id=eq.${uid}&select=*`, { headers: SB_HEAD });
+  if (!r.ok) throw Object.assign(new Error(`Supabase ${r.status}`), { shown: `Base de données : ${r.status === 401 ? 'clé SUPABASE_SERVICE_ROLE_KEY refusée' : r.status === 404 ? 'table abonnements absente' : `erreur ${r.status}`}.` });
   return (await r.json())[0];
 }
 async function save(uid: string, patch: Record<string, unknown>): Promise<void> {
   const r = await fetch(`${SB}/rest/v1/abonnements?on_conflict=user_id`, {
     method: 'POST',
-    headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, 'content-type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
+    headers: { ...SB_HEAD, 'content-type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
     body: JSON.stringify({ user_id: uid, ...patch, updated_at: new Date().toISOString() }),
   });
-  if (!r.ok) throw new Error(`Supabase ${r.status} : ${await r.text()}`);
+  if (!r.ok) throw Object.assign(new Error(`Supabase ${r.status} : ${await r.text()}`), { shown: `Base de données : ${r.status === 401 ? 'clé SUPABASE_SERVICE_ROLE_KEY refusée' : `erreur ${r.status}`}.` });
 }
 
 /** Compte Razzia d'après le jeton de session envoyé par le site. */
@@ -203,6 +205,6 @@ export async function POST(request: Request): Promise<Response> {
     return bad('Formule inconnue.');
   } catch (e: any) {
     console.error('stripe', e);
-    return bad(e?.stripe?.message ?? 'Paiement indisponible pour le moment : réessaie dans un instant.', 502);
+    return bad(e?.stripe?.message ?? e?.shown ?? 'Paiement indisponible pour le moment : réessaie dans un instant.', 502);
   }
 }
