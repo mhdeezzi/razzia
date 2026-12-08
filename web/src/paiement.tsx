@@ -70,6 +70,8 @@ export function PaymentPage() {
 
   // Le paiement est préparé côté serveur (essai ou non), puis le formulaire Stripe est monté.
   const already = plan.formule === 'vie' || (f === 'premium' && plan.premium);
+  // Formule achetée bien enregistrée (Stripe a prévenu le serveur) : pour l'accès à vie, un essai en cours ne compte pas.
+  const active = f === 'vie' ? plan.formule === 'vie' : plan.premium;
   useEffect(() => {
     if (!user || !plan.ready || already || done || secret || !PK) return;
     let live = true;
@@ -95,10 +97,10 @@ export function PaymentPage() {
 
   // Après paiement : Stripe prévient le serveur, la formule passe à jour en quelques secondes.
   useEffect(() => {
-    if (!done || plan.premium) return;
+    if (!done || active) return;
     const t = setInterval(() => void plan.reload(), 2000);
     return () => clearInterval(t);
-  }, [done, plan.premium, plan.reload]);
+  }, [done, active, plan.reload]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -170,9 +172,9 @@ export function PaymentPage() {
           {done ? (
             <div className="pay-done" role="status">
               <CheckCircle size={44} weight="fill" />
-              <h1>{plan.premium ? `Bienvenue dans ${FORMULE_NAME[plan.formule]}` : 'Paiement reçu'}</h1>
+              <h1>{active ? `Bienvenue dans ${FORMULE_NAME[plan.formule]}` : 'Paiement reçu'}</h1>
               <p className="muted">
-                {plan.premium
+                {active
                   ? trial || plan.formule === 'essai'
                     ? `Tout Razzia est ouvert. Rien ne sera prélevé avant le ${day(end)}.`
                     : 'Tout Razzia est ouvert.'
