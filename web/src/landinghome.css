@@ -99,6 +99,10 @@
 .lh-plan > :not(.lp-dim) { position: relative; z-index: 1; }
 .lh-plan .lh-plan-tag { position: absolute; z-index: 2; top: 22px; right: 22px; padding: 5px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.12); font: 600 12px var(--sans); }
 .lh-plan.has-shader .lh-plan-tag { background: var(--c-green); color: #04140b; }
+.lh-plan.is-gold .lh-plan-tag { background: #f2c94c; color: #2a1c02; }
+.lh-plan.is-gold li svg { color: #f2c94c; }
+.lh-plan.is-gold .lp-btn.glass { background: #f2c94c; color: #1d1402; box-shadow: none; }
+.lh-plan.is-gold .lp-btn.glass:hover { background: #f7d66a; }
 .lh-plan-n { font: 800 22px/1 var(--display); font-stretch: 82%; text-transform: uppercase; }
 .lh-plan-p { font: 900 64px/0.9 var(--display); font-stretch: 72%; letter-spacing: -0.01em; }
 .lh-plan-p small { margin-left: 6px; font: 600 16px var(--sans); color: var(--text-2); letter-spacing: 0; }

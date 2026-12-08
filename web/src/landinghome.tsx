@@ -86,6 +86,7 @@ const Btn = ({ href, children, ghost }: { href: string; children: ReactNode; gho
 );
 
 const NUIT = ['#2a4f9a', '#7a3a6e'] as const;
+const GOLD = ['#c99a2e', '#5a3d0c'] as const;
 
 /** Haut de page : le marbre, le slogan, et trois iPhone en éventail (tennis, foot, NBA) qui sortent du bas. */
 export function HeroV3() {
@@ -344,12 +345,11 @@ export function PlansV3() {
       <div className="lh-plans">
         {PLANS.map((p, i) => (
           <div key={p.id} className={`lp-bezel lp-plan-shell${p.top ? ' is-top' : ''}`} data-reveal style={{ '--d': i } as CSSProperties}>
-            <div className={`lp-bezel-in lh-plan${p.top ? ' mesh has-shader' : ''}`}>
-              {p.top && (
-                <div className="lp-dim">
-                  <WarpBg c1={NUIT[0]} c2={NUIT[1]} />
-                </div>
-              )}
+            <div className={`lp-bezel-in lh-plan mesh has-shader${p.id === 'life' ? ' is-gold' : ''}`}>
+              {/* Premium sur le marbre de nuit, l'accès à vie sur un marbre doré. */}
+              <div className="lp-dim">
+                {p.id === 'life' ? <WarpBg c1={GOLD[0]} c2={GOLD[1]} /> : <WarpBg c1={NUIT[0]} c2={NUIT[1]} />}
+              </div>
               {p.tag && <span className="lh-plan-tag">{p.tag}</span>}
               <span className="lh-plan-n">{p.name}</span>
               <p className="lh-plan-p">
