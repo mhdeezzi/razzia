@@ -18,6 +18,8 @@ interface ImportMetaEnv {
 }
 interface ImportMeta {
   readonly env: ImportMetaEnv;
+  /** Import groupé de Vite (fichiers qui correspondent au motif), résolu au build. */
+  glob<T = unknown>(pattern: string, options?: { eager?: boolean; query?: string; import?: string }): Record<string, T>;
 }
 declare module '*.avif' {
   const src: string;
