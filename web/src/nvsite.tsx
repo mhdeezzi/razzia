@@ -1,7 +1,7 @@
 // Nouveau site d'accueil en construction (/nvsite) : photo plein écran, slogan en bas à gauche, logo Razzia en blanc,
 // menu transparent qui passe du noir au blanc selon le fond, puis la photo prolongée en dégradé avec les écrans du site.
 // Ne remplace rien pour l'instant : la page d'accueil actuelle reste sur / et /accueil.
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { ArrowRight, Basketball, Check, CheckCircle, List as MenuIcon, Plus, SoccerBall, TennisBall, X } from '@phosphor-icons/react';
 // Police arrondie (comme l'exemple envoyé) : alphabet latin seulement, les fichiers japonais ne sont pas chargés.
 import '@fontsource-variable/inter-tight';
@@ -12,11 +12,7 @@ import { PLANS, Phone, QA_V2, SIGNUP } from './landinghome.tsx';
 import './nvsite.css';
 // Photo d'origine (Unsplash, 5400 px) en AVIF de haute qualité, couleurs non sous-échantillonnées ; JPEG pour les
 // navigateurs sans AVIF. Le WebP précédent lissait le grain de la roche et faisait des marches dans le ciel.
-import falaise4k from './assets/nv/falaise-3840.avif';
-import falaise2k from './assets/nv/falaise-2560.avif';
-import falaise1280 from './assets/nv/falaise-1280.avif';
 import falaiseJpg from './assets/nv/falaise-2560.jpg';
-import falaiseTel from './assets/nv/falaise-tel.avif';
 import falaiseTelJpg from './assets/nv/falaise-tel.jpg';
 import markBlanc from './assets/nv/razzia-mark-blanc.webp';
 import progFoot from './assets/lp/prog-foot.webp';
@@ -149,12 +145,12 @@ function useAdaptiveTone(nav: React.RefObject<HTMLElement>) {
     };
     const on = () => void (raf ||= requestAnimationFrame(read));
     read();
-    const img = document.querySelector('.nv-photo img');
-    img?.addEventListener('load', on);
+    // La photo arrive après le menu : on relit dès qu'une image finit de charger.
+    document.addEventListener('load', on, true);
     addEventListener('scroll', on, { passive: true });
     addEventListener('resize', on);
     return () => {
-      img?.removeEventListener('load', on);
+      document.removeEventListener('load', on, true);
       removeEventListener('scroll', on);
       removeEventListener('resize', on);
       cancelAnimationFrame(raf);
@@ -259,16 +255,102 @@ function useFadeBlur() {
   }, []);
 }
 
+// ——— La photo du haut, affichée pixel pour pixel ———
+// Un navigateur adoucit une photo dès qu'il doit la réduire, même un peu (Chrome surtout). La photo existe donc en
+// 18 largeurs (et en cadrage vertical pour téléphone, en 11 hauteurs), tirées de l'original 5 400 px : on prend celle
+// qui couvre l'écran à sa résolution réelle, avec un peu de marge pour l'entrée, et on la pose au pixel près.
+// Une fois l'entrée finie, chaque pixel affiché est un pixel du fichier.
+const HERO = import.meta.glob<string>('./assets/nv/hero/*.avif', { eager: true, query: '?url', import: 'default' });
+type Cut = { w: number; h: number; url: string };
+const cutsOf = (k: 'd' | 't'): Cut[] =>
+  Object.entries(HERO)
+    .flatMap(([p, url]) => {
+      const m = p.match(/\/([dt])-(\d+)x(\d+)\.avif$/);
+      return m && m[1] === k ? [{ w: Number(m[2]), h: Number(m[3]), url }] : [];
+    })
+    .sort((a, b) => a.w - b.w);
+const DESK = cutsOf('d'), TEL = cutsOf('t');
+
+type Frame = { url: string; jpg: string; w: number; h: number; x: number; y: number; ox: number; oy: number; s0: number };
+/** Taille et place de la photo (px CSS, alignés sur les pixels réels) pour un haut de page de hw × hh. */
+function frameFor(hw: number, hh: number): Frame {
+  const dpr = devicePixelRatio || 1;
+  const tel = hw <= 700;
+  const cuts = tel ? TEL : DESK;
+  const W = Math.round(hw * dpr), H = Math.round(hh * dpr);
+  const need = Math.max(W, (H * cuts[0].w) / cuts[0].h); // largeur en pixels réels pour couvrir l'écran
+  const c = cuts.find((x) => x.w >= need * 1.04) ?? cuts[cuts.length - 1];
+  const k = Math.max(1, need / c.w); // agrandie seulement si l'écran dépasse la plus grande (au-delà de 5K)
+  const bw = Math.round(c.w * k), bh = Math.round(c.h * k);
+  // Cadrage : le bas de la vallée sur ordinateur ; plus à droite sur un écran en hauteur, pour garder l'homme.
+  const ox = tel ? 0.5 : hw / hh < 1.2 ? 0.74 : 0.5, oy = tel ? 0.5 : 0.8;
+  return {
+    url: c.url,
+    jpg: tel ? falaiseTelJpg : falaiseJpg,
+    w: bw / dpr,
+    h: bh / dpr,
+    x: Math.round((W - bw) * ox) / dpr,
+    y: Math.round((H - bh) * oy) / dpr,
+    ox,
+    oy,
+    // Entrée : la photo part un peu en retrait (jamais au point de laisser voir un bord) et avance jusqu'à sa taille.
+    s0: Math.min(1, Math.max(need / bw, 1 / 1.06)),
+  };
+}
+
+function HeroPhoto() {
+  const ref = useRef<HTMLPictureElement>(null);
+  const [f, setF] = useState<Frame | null>(null);
+  const [st, setSt] = useState<'wait' | 'in' | 'done'>('wait');
+  useLayoutEffect(() => {
+    const hero = ref.current?.parentElement;
+    if (!hero) return;
+    let t = 0;
+    let mq: MediaQueryList | null = null;
+    const fit = () => {
+      const r = hero.getBoundingClientRect();
+      const n = frameFor(r.width, r.height);
+      setF((o) => (o && o.url === n.url && o.w === n.w && o.h === n.h && o.x === n.x && o.y === n.y ? o : n));
+      // Écran déplacé vers un autre moniteur (autre densité de pixels) : on recalcule aussi.
+      mq?.removeEventListener('change', fit);
+      mq = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
+      mq.addEventListener('change', fit);
+    };
+    const later = () => {
+      clearTimeout(t);
+      t = window.setTimeout(fit, 120);
+    };
+    fit();
+    addEventListener('resize', later);
+    return () => {
+      removeEventListener('resize', later);
+      mq?.removeEventListener('change', fit);
+      clearTimeout(t);
+    };
+  }, []);
+  return (
+    <picture className="nv-photo" ref={ref}>
+      {f && <source type="image/avif" srcSet={f.url} />}
+      {f && (
+        <img
+          src={f.jpg}
+          alt="Un homme au bord d’une falaise, face à une vallée de montagnes dans la brume."
+          className={st}
+          style={{ left: f.x, top: f.y, width: f.w, height: f.h, transformOrigin: `${f.ox * 100}% ${f.oy * 100}%`, '--s0': f.s0 } as CSSProperties}
+          onLoad={() => setSt((s) => (s === 'wait' ? 'in' : s))}
+          onAnimationEnd={(e) => e.animationName === 'nv-push' && setSt('done')}
+          {...{ fetchpriority: 'high' }}
+        />
+      )}
+    </picture>
+  );
+}
+
 function Hero() {
   useFadeBlur();
   return (
     <header id="haut" className="nv-hero" data-tone="photo">
-      <picture className="nv-photo">
-        <source media="(max-width: 700px)" type="image/avif" srcSet={falaiseTel} />
-        <source media="(max-width: 700px)" srcSet={falaiseTelJpg} />
-        <source type="image/avif" srcSet={`${falaise1280} 1280w, ${falaise2k} 2560w, ${falaise4k} 3840w`} sizes="100vw" />
-        <img src={falaiseJpg} alt="Un homme au bord d’une falaise, face à une vallée de montagnes dans la brume." {...{ fetchpriority: 'high' }} />
-      </picture>
+      <HeroPhoto />
       {/* Flou par paliers, collé au haut du bloc qui monte (--ft, --fh posés par useFadeBlur). */}
       <div className="nv-blur" aria-hidden="true">
         <i />
