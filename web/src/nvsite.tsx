@@ -3,7 +3,7 @@
 // Ne remplace rien pour l'instant : la page d'accueil actuelle reste sur / et /accueil.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { ArrowRight, Basketball, Check, CheckCircle, List as MenuIcon, Plus, SoccerBall, TennisBall, X } from '@phosphor-icons/react';
-// Police arrondie (comme l'exemple envoyé) : alphabet latin seulement, les fichiers japonais ne sont pas chargés.
+// Inter Tight, la police du site.
 import '@fontsource-variable/inter-tight';
 import { Link } from './ui.tsx';
 import { loadRecord } from './record.tsx';
@@ -240,10 +240,10 @@ const cutsOf = (k: 'd' | 't'): Cut[] =>
     .sort((a, b) => a.w - b.w);
 const DESK = cutsOf('d'), TEL = cutsOf('t');
 // Le prolongement (falaise-suite.avif) : les 1 800 dernières lignes de l'original, retournées comme un reflet, de plus
-// en plus floues et fondues dans le bleu nuit. Il se pose juste sous la photo, à la même échelle.
+// en plus floues et fondues dans le bleu nuit. C'est un bloc à part, juste sous le haut de page, à la même échelle.
 const EXT_ROWS = 1800;
 
-type Frame = { url: string; jpg: string; w: number; h: number; x: number; y: number; ox: number; oy: number; s0: number; ext: { x: number; w: number; h: number } };
+type Frame = { url: string; jpg: string; w: number; h: number; x: number; y: number; ox: number; s0: number; ov: number; ext: { x: number; w: number; h: number } };
 /** Taille et place de la photo (px CSS, alignés sur les pixels réels) pour un haut de page de hw × hh. */
 function frameFor(hw: number, hh: number): Frame {
   const dpr = devicePixelRatio || 1;
@@ -254,9 +254,10 @@ function frameFor(hw: number, hh: number): Frame {
   const c = cuts.find((x) => x.w >= need * 1.04) ?? cuts[cuts.length - 1];
   const k = Math.max(1, need / c.w); // agrandie seulement si l'écran dépasse la plus grande (au-delà de 5K)
   const bw = Math.round(c.w * k), bh = Math.round(c.h * k);
-  // Cadrage : le bas de la vallée sur ordinateur ; plus à droite sur un écran en hauteur, pour garder l'homme.
-  // Téléphone : la photo (moitié droite, sans le haut du ciel) est calée en bas, sur la falaise et le personnage.
-  const ox = tel ? 0.5 : hw / hh < 1.2 ? 0.74 : 0.5, oy = tel ? 1 : 0.8;
+  // Cadrage : la photo est calée en bas (le bas de la vallée, la falaise et le personnage), pour que le prolongement
+  // reprenne exactement là où elle s'arrête. Plus à droite sur un écran en hauteur, pour garder l'homme.
+  // Téléphone : la photo est la moitié droite de l'original, sans le haut du ciel.
+  const ox = tel ? 0.5 : hw / hh < 1.2 ? 0.74 : 0.5;
   // Le prolongement couvre toute la largeur de l'original ; la photo téléphone n'en est que la moitié droite.
   const ew = Math.round(tel ? bw * 2 : bw), ex = tel ? -Math.round(bw) : 0;
   return {
@@ -265,28 +266,32 @@ function frameFor(hw: number, hh: number): Frame {
     w: bw / dpr,
     h: bh / dpr,
     x: Math.round((W - bw) * ox) / dpr,
-    y: Math.round((H - bh) * oy) / dpr,
+    // Arrondi vers le haut : la photo descend toujours jusqu'au bas du haut de page, jamais un demi-pixel avant.
+    y: (Math.ceil(hh * dpr - 0.01) - bh) / dpr,
     ox,
-    oy,
     // Entrée : la photo part un peu en retrait (jamais au point de laisser voir un bord) et avance jusqu'à sa taille.
     s0: Math.min(1, Math.max(need / bw, 1 / 1.06)),
+    // Le prolongement remonte de 2 pixels réels sur la photo : aucune ligne de fond ne peut passer entre les deux.
+    ov: 2 / dpr,
     ext: { x: ex / dpr, w: ew / dpr, h: Math.round((ew * EXT_ROWS) / 5400) / dpr },
   };
 }
 
-function HeroPhoto() {
-  const ref = useRef<HTMLDivElement>(null);
+/** Le haut de page (photo + slogan) et, juste dessous, le prolongement de la photo. Deux blocs côte à côte dans la
+ *  page, chacun découpé à ses propres bords : rien ne déborde (Safari coupait parfois ce qui dépassait du haut de page). */
+function Top() {
+  const hero = useRef<HTMLElement>(null);
   const [f, setF] = useState<Frame | null>(null);
   const [st, setSt] = useState<'wait' | 'in' | 'done'>('wait');
   useLayoutEffect(() => {
-    const hero = ref.current?.parentElement;
-    if (!hero) return;
+    const el = hero.current;
+    if (!el) return;
     let t = 0;
     let mq: MediaQueryList | null = null;
     const fit = () => {
-      const r = hero.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
       const n = frameFor(r.width, r.height);
-      setF((o) => (o && o.url === n.url && o.w === n.w && o.h === n.h && o.x === n.x && o.y === n.y ? o : n));
+      setF((o) => (o && o.url === n.url && o.w === n.w && o.h === n.h && o.x === n.x && o.y === n.y && o.ov === n.ov ? o : n));
       // Écran déplacé vers un autre moniteur (autre densité de pixels) : on recalcule aussi.
       mq?.removeEventListener('change', fit);
       mq = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
@@ -304,52 +309,64 @@ function HeroPhoto() {
       clearTimeout(t);
     };
   }, []);
-  // La photo et son prolongement bougent ensemble à l'entrée (même point d'appui) : aucun écart entre les deux.
+  // Filet de sécurité : si la fin de l'entrée n'est pas signalée (onglet en arrière-plan…), on la termine quand même.
+  useEffect(() => {
+    if (st !== 'in') return;
+    const t = window.setTimeout(() => setSt('done'), 3400);
+    return () => clearTimeout(t);
+  }, [st]);
   return (
-    <div
-      ref={ref}
-      className={`nv-photo ${st}`}
-      style={f ? ({ left: f.x, top: f.y, width: f.w, height: f.h, transformOrigin: `${f.ox * f.w}px ${f.oy * f.h}px`, '--s0': f.s0 } as CSSProperties) : undefined}
-      onAnimationEnd={(e) => e.target === e.currentTarget && e.animationName === 'nv-push' && setSt('done')}
-    >
-      {f && (
-        <>
-          <picture>
-            <source type="image/avif" srcSet={f.url} />
-            <img
-              src={f.jpg}
-              alt="Un homme au bord d’une falaise, face à une vallée de montagnes dans la brume."
-              onLoad={() => setSt((s) => (s === 'wait' ? 'in' : s))}
-              {...{ fetchpriority: 'high' }}
-            />
-          </picture>
-          <img className="nv-ext" src={falaiseSuite} alt="" style={{ left: f.ext.x, top: f.h, width: f.ext.w, height: f.ext.h }} />
-        </>
-      )}
-    </div>
-  );
-}
-
-function Hero() {
-  return (
-    <header id="haut" className="nv-hero" data-tone="photo">
-      <HeroPhoto />
-      <div className="nv-hero-copy">
-        <h1>
-          <span className="nv-line" style={{ '--d': 0 } as CSSProperties}>Le match, 25 000 fois</span>
-          <span className="nv-line" style={{ '--d': 1 } as CSSProperties}>avant le vrai.</span>
-        </h1>
-        <p className="nv-line" style={{ '--d': 2 } as CSSProperties}>
-          Razzia rejoue chaque match avant le coup d’envoi : qui gagne, de combien, et quel pari passe le plus souvent.
-        </p>
-        <div className="nv-cta nv-line" style={{ '--d': 3 } as CSSProperties}>
-          <Btn href={SIGNUP} small>Essayer 3 jours gratuits</Btn>
-          <Btn href="#fonctionnalites" kind="glass" small>
-            Voir comment
-          </Btn>
+    <>
+      <header id="haut" ref={hero} className="nv-hero" data-tone="photo">
+        {f && (
+          <div
+            className={`nv-photo ${st}`}
+            style={{ left: f.x, top: f.y, width: f.w, height: f.h, transformOrigin: `${f.ox * f.w}px ${f.h}px`, '--s0': f.s0 } as CSSProperties}
+            onAnimationEnd={(e) => e.target === e.currentTarget && e.animationName === 'nv-push' && setSt('done')}
+          >
+            <picture>
+              <source type="image/avif" srcSet={f.url} />
+              <img
+                src={f.jpg}
+                alt="Un homme au bord d’une falaise, face à une vallée de montagnes dans la brume."
+                onLoad={() => setSt((s) => (s === 'wait' ? 'in' : s))}
+                {...{ fetchpriority: 'high' }}
+              />
+            </picture>
+            {/* iPhone : le haut visible de la photo se fond dans la couleur que Safari met sous l'heure. */}
+            <i className="nv-cap" style={{ top: -f.y }} />
+          </div>
+        )}
+        <div className="nv-hero-copy">
+          <h1>
+            <span className="nv-line" style={{ '--d': 0 } as CSSProperties}>Le match, 25 000 fois</span>
+            <span className="nv-line" style={{ '--d': 1 } as CSSProperties}>avant le vrai.</span>
+          </h1>
+          <p className="nv-line" style={{ '--d': 2 } as CSSProperties}>
+            Razzia rejoue chaque match avant le coup d’envoi : qui gagne, de combien, et quel pari passe le plus souvent.
+          </p>
+          <div className="nv-cta nv-line" style={{ '--d': 3 } as CSSProperties}>
+            <Btn href={SIGNUP} small>Essayer 3 jours gratuits</Btn>
+            <Btn href="#fonctionnalites" kind="glass" small>
+              Voir comment
+            </Btn>
+          </div>
         </div>
+      </header>
+      {/* Le prolongement : même échelle et même entrée que la photo (même point d'appui), donc aucun décalage. */}
+      <div className="nv-suite" aria-hidden="true">
+        {f && (
+          <div className="nv-suite-in" style={{ height: f.ext.h + f.ov, '--ov': `${f.ov}px` } as CSSProperties}>
+            <div
+              className={`nv-photo ${st}`}
+              style={{ left: f.x + f.ext.x, top: 0, width: f.ext.w, height: f.ext.h, transformOrigin: `${f.ox * f.w - f.ext.x}px ${f.ov}px`, '--s0': f.s0 } as CSSProperties}
+            >
+              <img src={falaiseSuite} alt="" {...{ fetchpriority: 'high' }} />
+            </div>
+          </div>
+        )}
       </div>
-    </header>
+    </>
   );
 }
 
@@ -651,11 +668,13 @@ function useBarColor() {
     let raf = 0, cur = '';
     const read = () => {
       raf = 0;
-      const zone = zoneAt(innerWidth / 2, 1, nav);
+      // Page tirée vers le bas tout en haut (scrollY négatif sur iPhone) : on lit quand même le haut de la photo.
+      const y = Math.max(1, 1 - scrollY);
+      const zone = zoneAt(innerWidth / 2, y, nav);
       const t = zone?.dataset.tone;
       let c = DEEP;
       if (t === 'photo' || t === 'flow') {
-        const cs = [0.15, 0.35, 0.5, 0.65, 0.85].map((f) => imgColor(innerWidth * f, 1)).filter((v): v is RGB => !!v);
+        const cs = [0.15, 0.35, 0.5, 0.65, 0.85].map((f) => imgColor(innerWidth * f, y)).filter((v): v is RGB => !!v);
         if (cs.length) c = hex([0, 1, 2].map((i) => cs.reduce((s, v) => s + v[i], 0) / cs.length) as RGB);
         else if (t === 'photo') c = '#abbebe';
       } else if (t === 'light') c = SAND;
@@ -667,20 +686,25 @@ function useBarColor() {
       if (c === cur) return;
       cur = c;
       root.style.backgroundColor = c;
+      root.style.setProperty('--nv-bar', c);
       body.style.backgroundColor = c;
       meta?.setAttribute('content', c);
     };
     const on = () => void (raf ||= requestAnimationFrame(read));
     read();
+    // Relue aussi quand une image finit de charger et quand l'entrée de la photo se termine (elle a bougé).
     document.addEventListener('load', on, true);
+    document.addEventListener('animationend', on, true);
     addEventListener('scroll', on, { passive: true });
     addEventListener('resize', on);
     return () => {
       document.removeEventListener('load', on, true);
+      document.removeEventListener('animationend', on, true);
       removeEventListener('scroll', on);
       removeEventListener('resize', on);
       cancelAnimationFrame(raf);
       root.style.backgroundColor = was[0];
+      root.style.removeProperty('--nv-bar');
       body.style.backgroundColor = was[1];
       if (meta && was[2]) meta.content = was[2];
     };
@@ -702,7 +726,7 @@ export function NvSite() {
     <div className="nv">
       <Nav />
       <main>
-        <Hero />
+        <Top />
         {/* Sans fond : sous son haut se voit le prolongement de la photo, qui se fond dans le bleu nuit de la page. */}
         <div className="nv-flow" data-tone="flow">
           <div id="fonctionnalites" className="nv-feats">
