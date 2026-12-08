@@ -1,6 +1,7 @@
 // Paiement Stripe : formule Premium (14,99 €/mois, 3 jours d'essai, carte demandée au début) et accès à vie (149 €, une fois).
 //   POST /api/stripe {formule: 'premium' | 'vie'}  (connecté) : prépare le paiement, renvoie le secret du formulaire Stripe
-//   POST /api/stripe {formule: 'portail'}          (connecté) : lien vers l'espace Stripe (carte, factures, résiliation)
+//   POST /api/stripe {formule: 'gestion' | 'annuler' | 'reprendre' | 'carte' | 'carte-ok'} (connecté) : abonnement géré
+//     dans notre page Compte (carte, reçus, résiliation, reprise, nouvelle carte)
 //   POST /api/stripe (en-tête Stripe-Signature)              : événements Stripe → table abonnements de Supabase
 // Clés dans Vercel : STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, SUPABASE_SERVICE_ROLE_KEY (+ VITE_SUPABASE_URL et
 // VITE_SUPABASE_ANON_KEY, déjà là). Les prix sont créés dans Stripe au premier paiement (clés razzia_premium_mois, razzia_vie).
@@ -123,21 +124,47 @@ async function checkout(user: { id: string; email?: string }, f: 'premium' | 'vi
   return json({ secret, mode: trial ? 'setup' : 'payment', amount: p.amount, trialEnd: s.trial_end ?? undefined });
 }
 
-/** Espace client Stripe (carte, factures, résiliation) ; réglages par défaut créés au premier passage. */
-async function portal(user: { id: string }): Promise<Response> {
+/** Gestion de l'abonnement dans notre page Compte (plus de passage par l'espace Stripe) : carte, reçus, résiliation,
+ * reprise, changement de carte. */
+async function manage(user: { id: string; email?: string }, action: string, setup?: string): Promise<Response> {
   const r = await row(user.id);
   if (!r?.customer) return bad('Aucun paiement sur ce compte.', 404);
-  const open = () => stripe('billing_portal/sessions', { customer: r.customer, return_url: `${SITE}/compte`, locale: 'fr' });
-  try {
-    return json({ url: (await open()).url });
-  } catch (e: any) {
-    if (!/configuration/i.test(e.message)) throw e;
-    await stripe('billing_portal/configurations', {
-      business_profile: { headline: 'Razzia : ton abonnement' }, default_return_url: `${SITE}/compte`,
-      features: { invoice_history: { enabled: true }, payment_method_update: { enabled: true }, customer_update: { enabled: true, allowed_updates: ['email', 'address'] }, subscription_cancel: { enabled: true, mode: 'at_period_end' } },
+  if (action === 'gestion') {
+    const [cus, charges] = await Promise.all([stripe(`customers/${r.customer}`), stripe(`charges?customer=${r.customer}&limit=12`)]);
+    let pmId = cus.invoice_settings?.default_payment_method;
+    if (!pmId && r.subscription) pmId = (await stripe(`subscriptions/${r.subscription}`).catch(() => ({}))).default_payment_method;
+    const pm = pmId ? await stripe(`payment_methods/${pmId}`).catch(() => undefined) : undefined;
+    return json({
+      card: pm?.card ? { brand: pm.card.brand, last4: pm.card.last4, exp: `${String(pm.card.exp_month).padStart(2, '0')}/${String(pm.card.exp_year).slice(2)}`, wallet: pm.card.wallet?.type ?? null } : null,
+      paiements: (charges.data ?? []).filter((c: any) => c.paid).map((c: any) => ({ id: c.id, date: c.created, amount: c.amount, refunded: c.refunded, url: c.receipt_url, label: c.description || (c.amount === PRICES.vie.amount ? 'Razzia à vie' : 'Razzia Premium') })),
     });
-    return json({ url: (await open()).url });
   }
+  if (action === 'annuler' || action === 'reprendre') {
+    if (!r.subscription || !['active', 'trialing', 'past_due'].includes(r.status)) return bad('Aucun abonnement en cours.', 409);
+    await stripe(`subscriptions/${r.subscription}`, { cancel_at_period_end: action === 'annuler' });
+    await syncSub(r.subscription);
+    return json({ ok: true });
+  }
+  if (action === 'carte') {
+    const si = await stripe('setup_intents', { customer: r.customer, usage: 'off_session', automatic_payment_methods: { enabled: true }, metadata: { uid: user.id } });
+    return json({ secret: si.client_secret, mode: 'setup' });
+  }
+  if (action === 'carte-ok') {
+    const si = setup ? await stripe(`setup_intents/${encodeURIComponent(setup)}`) : undefined;
+    if (!si || si.customer !== r.customer || si.status !== 'succeeded' || !si.payment_method) return bad('Carte non enregistrée.', 400);
+    await stripe(`customers/${r.customer}`, { invoice_settings: { default_payment_method: si.payment_method } });
+    if (r.subscription && r.status !== 'canceled') {
+      await stripe(`subscriptions/${r.subscription}`, { default_payment_method: si.payment_method });
+      // Paiement en retard : nouvel essai tout de suite avec la nouvelle carte.
+      if (r.status === 'past_due') {
+        const inv = await stripe(`invoices?subscription=${r.subscription}&status=open&limit=1`);
+        if (inv.data?.[0]) await stripe(`invoices/${inv.data[0].id}/pay`, {}).catch(() => {});
+      }
+      await syncSub(r.subscription);
+    }
+    return json({ ok: true });
+  }
+  return bad('Action inconnue.');
 }
 
 /** Signature Stripe : HMAC-SHA256 de « t.corps », moins de 5 minutes. */
@@ -199,9 +226,9 @@ export async function POST(request: Request): Promise<Response> {
     if (request.headers.get('stripe-signature')) return await webhook(request);
     const user = await who(request);
     if (!user) return bad('Connecte-toi pour continuer.', 401);
-    const { formule } = (await request.json().catch(() => ({}))) as { formule?: string };
+    const { formule, setup } = (await request.json().catch(() => ({}))) as { formule?: string; setup?: string };
     if (formule === 'premium' || formule === 'vie') return await checkout(user, formule);
-    if (formule === 'portail') return await portal(user);
+    if (formule && ['gestion', 'annuler', 'reprendre', 'carte', 'carte-ok'].includes(formule)) return await manage(user, formule, setup);
     return bad('Formule inconnue.');
   } catch (e: any) {
     console.error('stripe', e);

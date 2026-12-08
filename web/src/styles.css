@@ -1972,3 +1972,41 @@ html.io :is(.section, .verdict, .lv-box):not([data-seen]), html.io :is(.section,
   .pay-recap { padding: 24px 22px; }
   .pay-form { padding: 22px 18px; }
 }
+
+/* Mon abonnement (page Compte) : bandeau en marbre, pastille verte (actif) ou rouge (résilié, refusé, terminé). */
+.sub-card { padding: 0; overflow: hidden; }
+.sub-head { --mesh-r: 0; display: grid; gap: 8px; padding: 24px 26px 22px; color: #fff; }
+.sub-dim { position: absolute; inset: 0; z-index: -1; opacity: 0.55; }
+.sub-head .caps { color: rgba(255, 255, 255, 0.75); }
+.sub-name { display: flex; align-items: center; gap: 10px; font: 900 30px/1 var(--display); font-stretch: 80%; text-transform: uppercase; }
+.sub-pill { justify-self: start; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 10px; border-radius: 999px; font: 600 13px var(--sans); background: rgba(0, 0, 0, 0.42); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); backdrop-filter: blur(10px); }
+.sub-pill i { width: 9px; height: 9px; border-radius: 50%; background: var(--c-void); }
+.sub-pill.is-on i { background: var(--c-green); box-shadow: 0 0 0 3px rgba(61, 214, 140, 0.22), 0 0 12px rgba(61, 214, 140, 0.7); }
+.sub-pill.is-off { color: #ffd6d8; }
+.sub-pill.is-off i { background: #ff4b55; box-shadow: 0 0 0 3px rgba(255, 75, 85, 0.22), 0 0 12px rgba(255, 75, 85, 0.7); }
+.sub-body { display: grid; gap: 14px; padding: 20px 26px 24px; }
+.sub-line { font-size: 15px; color: var(--text); }
+.sub-cardline { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-2); }
+.sub-quiet { color: var(--text-2); }
+.sub-danger { background: #c9262f; color: #fff; }
+@media (hover: hover) and (pointer: fine) { .sub-danger:hover { background: #dc2f39; } }
+.sub-confirm { display: grid; gap: 12px; padding: 16px; border-radius: 16px; background: rgba(226, 35, 43, 0.08); box-shadow: inset 0 0 0 1px rgba(226, 35, 43, 0.28); font-size: 14px; line-height: 1.5; color: var(--text-2); }
+.sub-confirm b { color: var(--text); }
+.sub-newcard { display: grid; gap: 12px; padding: 16px; border-radius: 16px; background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--line-2); }
+.sub-receipts { display: grid; gap: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
+.sub-receipts .caps { display: inline-flex; align-items: center; gap: 6px; padding-top: 10px; }
+.sub-receipts ul { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.sub-receipts li { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 10px 0; font-size: 14px; border-bottom: 1px solid var(--line); }
+.sub-rcpt { display: inline-flex; align-items: center; gap: 4px; color: var(--text-2); font-size: 13px; }
+@media (max-width: 720px) {
+  .sub-head { padding: 20px; }
+  .sub-body { padding: 18px 20px 20px; }
+  .sub-receipts li { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .sub-receipts li > :first-child { grid-column: 1 / -1; font-size: 12px; }
+}
+.paywall { display: grid; justify-items: start; gap: 16px; max-width: 760px; margin: 20px auto 0; padding: 44px 40px; color: #fff; }
+.paywall .caps { color: rgba(255, 255, 255, 0.75); }
+.paywall h1 { font: 900 clamp(38px, 6vw, 64px)/0.92 var(--display); font-stretch: 78%; text-transform: uppercase; }
+.paywall p { max-width: 52ch; font-size: 16px; line-height: 1.55; color: rgba(255, 255, 255, 0.82); }
+.paywall-more { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; color: rgba(255, 255, 255, 0.75); }
+@media (max-width: 720px) { .paywall { padding: 30px 22px; } }

@@ -1,5 +1,5 @@
 // Page d'accueil v2 : visuels des campagnes (fonds photo, iPhone avec de vrais écrans du site), trois sports, simulation
-// en direct à venir, formules Gratuit / Premium / À vie.
+// en direct à venir, formules Premium (3 jours d'essai) / À vie.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { ArrowRight, Broadcast, Check, Lightning, Minus } from '@phosphor-icons/react';
 import { Link } from './ui.tsx';
@@ -15,7 +15,8 @@ import suivi from './assets/lp/suivi-tk.webp';
 import steps from './assets/lp/foot-steps.webp';
 import atp from './assets/lp/atp-fin-top.webp';
 
-export const SIGNUP = '/compte?mode=up&next=/';
+// Création de compte puis, directement, l'essai Premium de 3 jours (le site est réservé aux abonnés).
+export const SIGNUP = '/compte?mode=up&next=%2Fpaiement%3Fformule%3Dpremium';
 
 /** iPhone dessiné en CSS (titane, Dynamic Island, barre d'état) avec une vraie capture du site. 1em = 1 % de sa largeur.
  * Plusieurs captures : un seul téléphone, l'écran `on` affiché en fondu (plus léger que plusieurs téléphones superposés). */
@@ -105,7 +106,7 @@ export function HeroV3() {
         Razzia rejoue chaque match avant le coup d’envoi : qui gagne, de combien, et quel pari passe le plus souvent.
       </p>
       <div className="lp-cta center lp-in" style={{ '--d': 3 } as CSSProperties}>
-        <Btn href={SIGNUP}>Commencer gratuitement</Btn>
+        <Btn href={SIGNUP}>Essayer 3 jours gratuits</Btn>
         <Btn href="/accueil/tarifs" ghost>
           Voir les formules
         </Btn>
@@ -333,17 +334,6 @@ export function LiveV3() {
 
 export const PLANS: Array<{ id: string; name: string; price: string; unit: string; sub: string; pitch: string; items: Array<[boolean, ReactNode]>; cta: string; top?: boolean; tag?: string }> = [
   {
-    id: 'free', name: 'Gratuit', price: '0', unit: '€', sub: 'Pour toujours', pitch: 'Pour découvrir Razzia.', cta: 'Commencer gratuitement',
-    items: [
-      [true, 'Un match par sport et par jour (foot, NBA, tennis)'],
-      [true, 'Le pronostic Razzia et sa vraie chance'],
-      [true, 'Le bilan public, match par match'],
-      [false, 'Les matchs phares de la journée'],
-      [false, 'Pronostics par catégorie et combinés'],
-      [false, 'Mon suivi des tickets'],
-    ],
-  },
-  {
     id: 'premium', name: 'Premium', price: '14,99', unit: '€/mois', sub: '3 jours d’essai gratuit, puis sans engagement', pitch: 'Tous les matchs, tous les paris.', cta: 'Essayer 3 jours gratuits', top: true, tag: 'Recommandé',
     items: [
       [true, <><b>Tous les matchs</b> des trois sports, matchs phares compris</>],
@@ -412,7 +402,7 @@ export function PlansV3() {
 export const QA_V2: Array<[string, string]> = [
   ['Qu’est-ce que Razzia fait qu’une IA généraliste ne fait pas ?', 'Une IA généraliste résume ce qu’elle a lu. Razzia rejoue le match : 25 000 fois, avec les compos, la forme, la fatigue et les cotes du moment, sur des données mises à jour avant chaque simulation. Le résultat est une probabilité chiffrée, pas une opinion.'],
   ['Quels sports et quelles compétitions ?', 'Le football (Ligue 1, Premier League, LaLiga, Serie A, Bundesliga, Ligue des Champions, Ligue Europa), la NBA et le tennis ATP. D’autres sports suivront : ils sont inclus dans Premium et dans l’accès à vie.'],
-  ['Que contient la formule gratuite ?', 'Un match par sport et par jour, choisi par Razzia, avec son pronostic et sa vraie chance, et le bilan public. Les matchs phares, les pronostics par catégorie, les combinés et le suivi des tickets sont dans Premium.'],
+  ['Que contient Premium ?', 'Tous les matchs des trois sports, matchs phares compris, avec le pronostic Razzia et sa vraie chance, les pronostics par catégorie, les combinés testés, le suivi des tickets et la simulation en direct dès sa sortie. Razzia est réservé aux abonnés : Premium commence par 3 jours d’essai gratuit.'],
   ['Quelle différence entre Premium et l’accès à vie ?', 'Le contenu est le même : tous les matchs et tous les paris. Premium se paie 14,99 € par mois, sans engagement. L’accès à vie se paie une seule fois, 149 €, le prix de 10 mois, et comprend tout ce qui sortira ensuite, la simulation en direct comprise.'],
   ['C’est quoi, la simulation en direct ?', 'Bientôt : pendant le match, Razzia relance la simulation après chaque action importante (but, carton, break) à partir du score et du temps qui reste. Elle sera incluse dans Premium et dans l’accès à vie.'],
   ['Est-ce que ça marche vraiment ?', 'Le bilan est public et compte tout, même les ratés : les chiffres du jour sont en haut de la page d’accueil et sous chaque programme, sport par sport. Les règles ont aussi été testées sur les deux saisons précédentes, sur des matchs que le moteur n’avait jamais vus.'],
@@ -428,14 +418,14 @@ export function FinalV3() {
   return (
     <section className="lp-final mesh has-shader" data-reveal>
       <WarpBg c1={NUIT[0]} c2={NUIT[1]} />
-      <span className="lp-eyebrow">Gratuit pour commencer</span>
+      <span className="lp-eyebrow">3 jours d’essai gratuit</span>
       <h2>
         Ce soir,
         <br />
         parie en sachant.
       </h2>
       <div className="lp-cta center">
-        <Btn href={SIGNUP}>Commencer gratuitement</Btn>
+        <Btn href={SIGNUP}>Essayer 3 jours gratuits</Btn>
         <Btn href="/accueil/tarifs" ghost>
           Voir les formules
         </Btn>

@@ -8,13 +8,14 @@ import { isRefunded, ticketState, useTickets } from './suivi.ts';
 import { TicketPill } from './suivipage.tsx';
 import { WarpBg } from './shaders.tsx';
 import {
-  ChartLineUp, CreditCard, Envelope, GoogleLogo,
+  ChartLineUp, Envelope, GoogleLogo,
   Eye, EyeSlash, Lightning, ListChecks, LockKey, SignOut, Trophy,
 } from '@phosphor-icons/react';
 import { Link, navigate, Segmented } from './ui.tsx';
 import { CONTACT } from './legal.tsx';
 import { PlansV3 } from './landinghome.tsx';
-import { FORMULE_NAME, stripeApi, usePlan } from './plan.ts';
+import { FORMULE_NAME, usePlan } from './plan.ts';
+import { PlanCard } from './abonnement.tsx';
 
 
 /** Formules (page Abonnement) : les mêmes cartes que la page d'accueil, chaque bouton mène au paiement. */
@@ -301,6 +302,7 @@ function AccountSpace({ user }: { user: User }) {
         </div>
       </dl>
       <div className="account-grid">
+        <PlanCard />
         <section className="panel account-card wide">
           <div className="acct-row-head">
             <span className="caps">Derniers tickets</span>
@@ -321,7 +323,6 @@ function AccountSpace({ user }: { user: User }) {
             ))}
           </ul>
         </section>
-        <PlanCard />
         <section className="panel account-card">
           <span className="caps">Sécurité</span>
           <p className="muted small">Connecté avec {user.email}.</p>
@@ -340,65 +341,5 @@ function AccountSpace({ user }: { user: User }) {
         </section>
       </div>
     </div>
-  );
-}
-
-// Boutons de paiement seulement une fois la clé Stripe mise dans Vercel.
-const PAY = !!import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY;
-const dayFr = (d: string) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
-
-/** Formule du compte : Gratuit (liens vers Premium et À vie), essai, Premium ou À vie ; gestion dans l'espace Stripe. */
-function PlanCard() {
-  const { row, formule, ready } = usePlan();
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string>();
-  const manage = async () => {
-    setBusy(true);
-    setErr(undefined);
-    try {
-      location.href = (await stripeApi('portail')).url;
-    } catch (e: any) {
-      setErr(e.message);
-      setBusy(false);
-    }
-  };
-  const line =
-    formule === 'vie' ? 'Accès à vie : tout Razzia, pour toujours.'
-    : formule === 'essai' && row?.trial_end ? row.cancel_at_period_end ? `Essai gratuit jusqu’au ${dayFr(row.trial_end)}, puis arrêt (rien ne sera prélevé).` : `Essai gratuit jusqu’au ${dayFr(row.trial_end)}, puis 14,99 € par mois.`
-    : formule === 'premium' && row?.period_end ? row.cancel_at_period_end ? `Premium jusqu’au ${dayFr(row.period_end)}, puis arrêt.` : `14,99 € par mois · prochain prélèvement le ${dayFr(row.period_end)}.`
-    : row?.status === 'past_due' ? 'Le dernier paiement n’est pas passé : mets ta carte à jour pour garder Premium.'
-    : 'Un match par sport et par jour, le bilan public.';
-  return (
-    <section className="panel account-card">
-      <span className="caps">Formule</span>
-      <p className="account-plan">
-        <Lightning size={18} weight="fill" /> {ready ? FORMULE_NAME[formule] : '…'}
-      </p>
-      <p className="muted small">{line}</p>
-      <div className="account-actions">
-        {PAY && formule === 'gratuit' && (
-          <>
-            <Link href="/paiement?formule=premium" className="btn btn-primary">
-              {row?.essai_utilise ? 'Passer Premium' : 'Essayer Premium 3 jours'}
-            </Link>
-            <Link href="/paiement?formule=vie" className="btn glass">
-              Accès à vie
-            </Link>
-          </>
-        )}
-        {PAY && formule !== 'gratuit' && formule !== 'vie' && (
-          <Link href="/paiement?formule=vie" className="btn glass">
-            Passer à vie
-          </Link>
-        )}
-        {row?.customer && (
-          <button className="btn glass" onClick={() => void manage()} disabled={busy}>
-            {busy && <span className="spin" />}
-            <CreditCard size={16} /> {formule === 'gratuit' || formule === 'vie' ? 'Factures' : 'Gérer ou résilier'}
-          </button>
-        )}
-      </div>
-      {err && <p className="auth-msg" role="alert">{err}</p>}
-    </section>
   );
 }

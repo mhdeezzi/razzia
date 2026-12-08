@@ -19,6 +19,9 @@ import { FootMatchPage, FootSchedulePage } from './foot.tsx';
 import { Empty, LIVE, Link, TeamMark, useLocation } from './ui.tsx';
 import { AccountPage, PricingPage } from './billing.tsx';
 import { PaymentPage } from './paiement.tsx';
+import { Paywall } from './abonnement.tsx';
+import { useAuth } from './auth.ts';
+import { usePlan } from './plan.ts';
 import { Landing, landingPage } from './landing.tsx';
 import { LEGAL, LegalLinks, LegalPage, NotFound } from './legal.tsx';
 import { Logo } from './logo.tsx';
@@ -64,6 +67,8 @@ class PageGuard extends Component<{ children: ReactNode }, { failed: boolean }> 
 
 function App() {
   const { path, search } = useLocation();
+  const auth = useAuth();
+  const plan = usePlan();
   const m = path.match(/^\/match\/(\d{4}-\d{2}-\d{2})\/([A-Z]{3})-([A-Z]{3})\/?$/);
   const t = path.match(/^\/tennis\/match\/(\d{4}-\d{2}-\d{2})\/(\d+)\/?$/);
   const f = path.match(/^\/foot\/match\/(\d{4}-\d{2}-\d{2})\/(\d+)\/?$/);
@@ -106,7 +111,20 @@ function App() {
   useEffect(() => {
     document.title = m ? `${m[2]} @ ${m[3]} | Razzia` : LIVE && path.startsWith('/live') ? 'Razzia | Simulation en direct' : path.startsWith('/tennis') ? 'Razzia | Tennis ATP' : path === '/' || path.startsWith('/foot') ? 'Razzia | Football' : path === '/simulations' ? 'Simulations | Razzia' : BILLING && path === '/abonnement' ? 'Abonnement | Razzia' : path === '/paiement' ? 'Paiement | Razzia' : path === '/compte' ? 'Compte | Razzia' : path === '/suivi' ? 'Suivi | Razzia' : landingPage(path) ? 'Razzia | Simule avant de parier' : LEGAL[path] ? `${LEGAL[path].title} | Razzia` : 'Razzia | Simulations NBA';
   }, [path]);
-  // Page d'accueil payante : cachée (aucun lien), visible seulement en tapant /accueil, en attendant de l'activer.
+  // Site réservé aux abonnés (essai, Premium, à vie). Restent ouverts : la page d'accueil, le compte, le paiement, les
+  // formules et les pages légales. Visiteur non connecté : la page d'accueil ; connecté sans abonnement : l'offre.
+  const open = !BILLING || path === '/compte' || path === '/paiement' || path === '/abonnement' || !!LEGAL[path] || !!landingPage(path);
+  const gate = open ? 'ok' : !auth.ready || (auth.user && !plan.ready) ? 'wait' : !auth.user ? 'landing' : plan.premium ? 'ok' : 'paywall';
+  useEffect(() => {
+    if (gate === 'landing' && path !== '/') history.replaceState(history.state, '', '/');
+  }, [gate, path]);
+  if (gate === 'landing')
+    return (
+      <>
+        <Landing path="/accueil" />
+        <Toasts />
+      </>
+    );
   if (landingPage(path))
     return (
       <>
@@ -120,7 +138,9 @@ function App() {
       <TicketWatcher />
       <main>
         <PageGuard key={path}>
-          <Suspense fallback={<div className="page"><span className="sk sk-hero" aria-busy="true" /></div>}>{page}</Suspense>
+          <Suspense fallback={<div className="page"><span className="sk sk-hero" aria-busy="true" /></div>}>
+            {gate === 'wait' ? <div className="page"><span className="sk sk-hero" aria-busy="true" /></div> : gate === 'paywall' ? <Paywall /> : page}
+          </Suspense>
         </PageGuard>
       </main>
       <SlipBar path={path} />
