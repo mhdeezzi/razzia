@@ -20,8 +20,11 @@ const range = (d: Dist) => `${Math.round(d.p10)}-${Math.round(d.p90)}`;
 const pctInt = (v: number) => `${Math.round(v * 100)} %`;
 
 /** Variables CSS des couleurs des deux camps (équipes ou joueurs) : marbre des ronds, barres, graphiques, cartes de tir. */
-export const marbleVars = (c: { home: string; away: string }, homeFav: boolean) =>
-  ({ '--team-a': c.away, '--team-h': c.home, '--fav': homeFav ? c.home : c.away }) as CSSProperties;
+/** Lignes de stats des fiches : toujours bleu pour le domicile, rouge pour l'extérieur (les ronds et l'affiche gardent
+ * les couleurs des clubs, passées à part). */
+const HOME_BAR = '#2272e0', AWAY_BAR = '#e2232b';
+export const marbleVars = (_c: { home: string; away: string }, homeFav: boolean) =>
+  ({ '--team-a': AWAY_BAR, '--team-h': HOME_BAR, '--fav': homeFav ? HOME_BAR : AWAY_BAR }) as CSSProperties;
 
 export function Results({ r, g, onRelaunch, busy }: { r: Result; g: Game; onRelaunch: () => void; busy: boolean }) {
   // Couleurs des équipes, comme le marbre de l'en-tête : barres de stats et ronds animés aux couleurs des camps.
