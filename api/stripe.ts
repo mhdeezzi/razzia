@@ -190,7 +190,9 @@ async function webhook(request: Request): Promise<Response> {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  if (!SK || !SB || !SERVICE) return bad('Paiement pas encore branché.', 503);
+  // Seuls les noms des clés absentes sont donnés, jamais leurs valeurs.
+  const missing = Object.entries({ STRIPE_SECRET_KEY: SK, VITE_SUPABASE_URL: SB, VITE_SUPABASE_ANON_KEY: ANON, SUPABASE_SERVICE_ROLE_KEY: SERVICE, STRIPE_WEBHOOK_SECRET: WH }).filter(([, v]) => !v).map(([k]) => k);
+  if (missing.length && (!SK || !SB || !SERVICE)) return bad(`Paiement pas encore branché (absent : ${missing.join(', ')}).`, 503);
   try {
     if (request.headers.get('stripe-signature')) return await webhook(request);
     const user = await who(request);
