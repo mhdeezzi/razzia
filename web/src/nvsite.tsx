@@ -14,6 +14,7 @@ import './nvsite.css';
 // navigateurs sans AVIF. Le WebP précédent lissait le grain de la roche et faisait des marches dans le ciel.
 import falaiseJpg from './assets/nv/falaise-2560.jpg';
 import falaiseTelJpg from './assets/nv/falaise-tel.jpg';
+import falaiseSuite from './assets/nv/falaise-suite.avif';
 import markBlanc from './assets/nv/razzia-mark-blanc.webp';
 import progFoot from './assets/lp/prog-foot.webp';
 import vilTop from './assets/lp/foot-vil-top.webp';
@@ -55,73 +56,72 @@ function Btn({ href, children, kind = 'main', small }: { href: string; children:
 }
 
 // ——— Couleur du menu, élément par élément ———
-// Chaque élément du menu (logo, liens, burger) regarde ce qui est juste sous lui : la photo (on lit ses pixels), le
-// fondu qui la recouvre en descendant, un dégradé, une carte sombre… et passe en noir sur du clair, en blanc sur du
-// foncé.
-const DEEP_L = 0.1; // clarté du bleu nuit (#0b1b20)
-// Opacité du voile bleu nuit dans le fondu, de haut en bas (mêmes repères que .nv-fade-tint dans nvsite.css).
-const FADE: Array<[number, number]> = [[0, 0], [0.3, 0.3], [0.6, 0.78], [0.85, 1], [1, 1]];
-const fadeAt = (f: number) => {
-  for (let i = 1; i < FADE.length; i++) {
-    const [x0, y0] = FADE[i - 1], [x1, y1] = FADE[i];
-    if (f <= x1) return y0 + ((y1 - y0) * Math.max(0, f - x0)) / (x1 - x0);
-  }
-  return 1;
-};
+// Chaque élément du menu (logo, liens, burger) regarde ce qui est juste sous lui : la photo ou son prolongement (on lit
+// leurs pixels), un dégradé, une carte sombre… et passe en noir sur du clair, en blanc sur du foncé.
+const DEEP = '#0b1b20';
+const SAND = '#d6d3c7';
+const DEEP_L = 0.1; // clarté du bleu nuit
+type RGB = [number, number, number];
+const lum = ([r, g, b]: RGB) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
 
-/** Pixels de la photo, réduite à 200 px de large, pour lire sa clarté sous un point de l'écran. */
-const photo: { src: string; w: number; h: number; px: Uint8ClampedArray | null } = { src: '', w: 0, h: 0, px: null };
-function photoLight(x: number, y: number): number | null {
-  const img = document.querySelector<HTMLImageElement>('.nv-photo img');
-  if (!img || !img.complete || !img.naturalWidth) return null;
-  if (photo.src !== img.currentSrc) {
-    const w = 200, h = Math.round((200 * img.naturalHeight) / img.naturalWidth);
-    const cv = document.createElement('canvas');
-    cv.width = w;
-    cv.height = h;
-    const ctx = cv.getContext('2d', { willReadFrequently: true });
-    if (!ctx) return null;
-    ctx.drawImage(img, 0, 0, w, h);
-    Object.assign(photo, { src: img.currentSrc, w, h, px: ctx.getImageData(0, 0, w, h).data });
-  }
-  // Même calcul que object-fit: cover et object-position.
-  const r = img.getBoundingClientRect();
-  const s = Math.max(r.width / img.naturalWidth, r.height / img.naturalHeight);
-  const dw = img.naturalWidth * s, dh = img.naturalHeight * s;
-  const [px, py] = getComputedStyle(img).objectPosition.split(' ').map((v) => parseFloat(v) / 100);
-  const u = (x - r.left - (r.width - dw) * px) / dw, v = (y - r.top - (r.height - dh) * py) / dh;
-  if (!photo.px || u < 0 || u > 1 || v < 0 || v > 1) return null;
-  let sum = 0, n = 0;
-  for (let dy = -2; dy <= 2; dy++)
-    for (let dx = -3; dx <= 3; dx++) {
-      const cx = Math.min(photo.w - 1, Math.max(0, Math.round(u * photo.w) + dx));
-      const cy = Math.min(photo.h - 1, Math.max(0, Math.round(v * photo.h) + dy));
-      const k = (cy * photo.w + cx) * 4;
-      sum += (0.2126 * photo.px[k] + 0.7152 * photo.px[k + 1] + 0.0722 * photo.px[k + 2]) / 255;
-      n++;
+/** Pixels des images du haut (photo, prolongement), réduites à 200 px de large, pour lire leur couleur sous un point. */
+const pix = new Map<string, { w: number; h: number; px: Uint8ClampedArray }>();
+function imgColor(x: number, y: number): RGB | null {
+  for (const img of document.querySelectorAll<HTMLImageElement>('.nv-photo img')) {
+    const r = img.getBoundingClientRect();
+    if (x < r.left || x >= r.right || y < r.top || y >= r.bottom) continue;
+    if (!img.complete || !img.naturalWidth) return null;
+    let p = pix.get(img.currentSrc);
+    if (!p) {
+      const w = 200, h = Math.max(1, Math.round((200 * img.naturalHeight) / img.naturalWidth));
+      const cv = document.createElement('canvas');
+      cv.width = w;
+      cv.height = h;
+      const ctx = cv.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return null;
+      ctx.drawImage(img, 0, 0, w, h);
+      p = { w, h, px: ctx.getImageData(0, 0, w, h).data };
+      pix.set(img.currentSrc, p);
     }
-  return sum / n;
+    // Les images sont posées à leurs proportions exactes : un point de l'écran = la même fraction de l'image.
+    const u = (x - r.left) / r.width, v = (y - r.top) / r.height;
+    const c: RGB = [0, 0, 0];
+    let n = 0;
+    for (let dy = -2; dy <= 2; dy++)
+      for (let dx = -3; dx <= 3; dx++) {
+        const cx = Math.min(p.w - 1, Math.max(0, Math.round(u * p.w) + dx));
+        const cy = Math.min(p.h - 1, Math.max(0, Math.round(v * p.h) + dy));
+        const k = (cy * p.w + cx) * 4;
+        c[0] += p.px[k];
+        c[1] += p.px[k + 1];
+        c[2] += p.px[k + 2];
+        n++;
+      }
+    return [c[0] / n, c[1] / n, c[2] / n];
+  }
+  return null;
 }
 
-/** Clarté (0 noir, 1 blanc) de ce qui est affiché sous un point, d'après la zone [data-tone] la plus proche. */
+/** La zone [data-tone] affichée sous un point (le menu mis à part). */
+function zoneAt(x: number, y: number, nav: Element | null) {
+  const hit = document.elementsFromPoint(x, y).find((e) => !nav?.contains(e));
+  return hit?.closest<HTMLElement>('[data-tone]') ?? null;
+}
+
+/** Clarté (0 noir, 1 blanc) de ce qui est affiché sous un point. */
 function lightAt(x: number, y: number, nav: Element): number {
-  const hit = document.elementsFromPoint(x, y).find((e) => !nav.contains(e));
-  const zone = hit?.closest<HTMLElement>('[data-tone]');
+  const zone = zoneAt(x, y, nav);
   if (!zone) return DEEP_L;
   const t = zone.dataset.tone;
   if (t === 'light') return 0.85;
   if (t === 'dark') return DEEP_L;
-  const r = zone.getBoundingClientRect();
-  if (t === 'photo') return photoLight(x, y) ?? 0.7;
-  if (t === 'flow') {
-    // Le haut du bloc recouvre la photo restée en place : photo et voile mélangés selon l'opacité du voile.
-    const fade = zone.querySelector('.nv-fade')?.getBoundingClientRect();
-    if (!fade || y >= fade.bottom) return DEEP_L;
-    const a = fadeAt((y - fade.top) / fade.height);
-    return (photoLight(x, y) ?? 0.5) * (1 - a) + DEEP_L * a;
+  if (t === 'photo' || t === 'flow') {
+    const c = imgColor(x, y);
+    return c ? lum(c) : t === 'photo' ? 0.7 : DEEP_L;
   }
   if (t === 'split') {
     // Dégradé vertical : un ton au-dessus de la limite, l'autre en dessous.
+    const r = zone.getBoundingClientRect();
     const top = zone.dataset.first === 'light' ? 0.85 : DEEP_L;
     return (y - r.top) / r.height < Number(zone.dataset.split ?? 0.5) ? top : 0.95 - top;
   }
@@ -224,37 +224,6 @@ function Nav() {
   );
 }
 
-/**
- * Le flou de la photo suit le haut du bloc qui monte. Les couches restent à la taille de l'écran (jamais en dehors),
- * seul leur masque descend avec le défilement ; elles sont coupées quand le fondu n'est pas à l'écran.
- */
-function useFadeBlur() {
-  useEffect(() => {
-    const hero = document.querySelector<HTMLElement>('.nv-hero');
-    const fade = document.querySelector<HTMLElement>('.nv-fade');
-    if (!hero || !fade) return;
-    let raf = 0;
-    const set = () => {
-      raf = 0;
-      const r = fade.getBoundingClientRect();
-      const on = r.top < innerHeight && r.bottom > 0;
-      hero.toggleAttribute('data-blur', on);
-      if (!on) return;
-      hero.style.setProperty('--ft', `${r.top}px`);
-      hero.style.setProperty('--fh', `${r.height}px`);
-    };
-    const on = () => void (raf ||= requestAnimationFrame(set));
-    set();
-    addEventListener('scroll', on, { passive: true });
-    addEventListener('resize', on);
-    return () => {
-      removeEventListener('scroll', on);
-      removeEventListener('resize', on);
-      cancelAnimationFrame(raf);
-    };
-  }, []);
-}
-
 // ——— La photo du haut, affichée pixel pour pixel ———
 // Un navigateur adoucit une photo dès qu'il doit la réduire, même un peu (Chrome surtout). La photo existe donc en
 // 18 largeurs (et en cadrage vertical pour téléphone, en 11 hauteurs), tirées de l'original 5 400 px : on prend celle
@@ -270,8 +239,11 @@ const cutsOf = (k: 'd' | 't'): Cut[] =>
     })
     .sort((a, b) => a.w - b.w);
 const DESK = cutsOf('d'), TEL = cutsOf('t');
+// Le prolongement (falaise-suite.avif) : les 1 800 dernières lignes de l'original, retournées comme un reflet, de plus
+// en plus floues et fondues dans le bleu nuit. Il se pose juste sous la photo, à la même échelle.
+const EXT_ROWS = 1800;
 
-type Frame = { url: string; jpg: string; w: number; h: number; x: number; y: number; ox: number; oy: number; s0: number };
+type Frame = { url: string; jpg: string; w: number; h: number; x: number; y: number; ox: number; oy: number; s0: number; ext: { x: number; w: number; h: number } };
 /** Taille et place de la photo (px CSS, alignés sur les pixels réels) pour un haut de page de hw × hh. */
 function frameFor(hw: number, hh: number): Frame {
   const dpr = devicePixelRatio || 1;
@@ -284,6 +256,8 @@ function frameFor(hw: number, hh: number): Frame {
   const bw = Math.round(c.w * k), bh = Math.round(c.h * k);
   // Cadrage : le bas de la vallée sur ordinateur ; plus à droite sur un écran en hauteur, pour garder l'homme.
   const ox = tel ? 0.5 : hw / hh < 1.2 ? 0.74 : 0.5, oy = tel ? 0.5 : 0.8;
+  // Le prolongement couvre toute la largeur de l'original ; la photo téléphone n'en est que la moitié droite.
+  const ew = Math.round(tel ? bw * 2 : bw), ex = tel ? -Math.round(bw) : 0;
   return {
     url: c.url,
     jpg: tel ? falaiseTelJpg : falaiseJpg,
@@ -295,11 +269,12 @@ function frameFor(hw: number, hh: number): Frame {
     oy,
     // Entrée : la photo part un peu en retrait (jamais au point de laisser voir un bord) et avance jusqu'à sa taille.
     s0: Math.min(1, Math.max(need / bw, 1 / 1.06)),
+    ext: { x: ex / dpr, w: ew / dpr, h: Math.round((ew * EXT_ROWS) / 5400) / dpr },
   };
 }
 
 function HeroPhoto() {
-  const ref = useRef<HTMLPictureElement>(null);
+  const ref = useRef<HTMLDivElement>(null);
   const [f, setF] = useState<Frame | null>(null);
   const [st, setSt] = useState<'wait' | 'in' | 'done'>('wait');
   useLayoutEffect(() => {
@@ -328,36 +303,36 @@ function HeroPhoto() {
       clearTimeout(t);
     };
   }, []);
+  // La photo et son prolongement bougent ensemble à l'entrée (même point d'appui) : aucun écart entre les deux.
   return (
-    <picture className="nv-photo" ref={ref}>
-      {f && <source type="image/avif" srcSet={f.url} />}
+    <div
+      ref={ref}
+      className={`nv-photo ${st}`}
+      style={f ? ({ left: f.x, top: f.y, width: f.w, height: f.h, transformOrigin: `${f.ox * f.w}px ${f.oy * f.h}px`, '--s0': f.s0 } as CSSProperties) : undefined}
+      onAnimationEnd={(e) => e.target === e.currentTarget && e.animationName === 'nv-push' && setSt('done')}
+    >
       {f && (
-        <img
-          src={f.jpg}
-          alt="Un homme au bord d’une falaise, face à une vallée de montagnes dans la brume."
-          className={st}
-          style={{ left: f.x, top: f.y, width: f.w, height: f.h, transformOrigin: `${f.ox * 100}% ${f.oy * 100}%`, '--s0': f.s0 } as CSSProperties}
-          onLoad={() => setSt((s) => (s === 'wait' ? 'in' : s))}
-          onAnimationEnd={(e) => e.animationName === 'nv-push' && setSt('done')}
-          {...{ fetchpriority: 'high' }}
-        />
+        <>
+          <picture>
+            <source type="image/avif" srcSet={f.url} />
+            <img
+              src={f.jpg}
+              alt="Un homme au bord d’une falaise, face à une vallée de montagnes dans la brume."
+              onLoad={() => setSt((s) => (s === 'wait' ? 'in' : s))}
+              {...{ fetchpriority: 'high' }}
+            />
+          </picture>
+          <img className="nv-ext" src={falaiseSuite} alt="" style={{ left: f.ext.x, top: f.h, width: f.ext.w, height: f.ext.h }} />
+        </>
       )}
-    </picture>
+    </div>
   );
 }
 
 function Hero() {
-  useFadeBlur();
   return (
     <header id="haut" className="nv-hero" data-tone="photo">
       <HeroPhoto />
-      {/* Flou par paliers, collé au haut du bloc qui monte (--ft, --fh posés par useFadeBlur). */}
-      <div className="nv-blur" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-        <i />
-      </div>
       <div className="nv-hero-copy">
         <h1>
           <span className="nv-line" style={{ '--d': 0 } as CSSProperties}>Le match, 25 000 fois</span>
@@ -661,8 +636,59 @@ function Foot() {
   );
 }
 
+/**
+ * Couleur des barres du navigateur sur téléphone (Safari la prend dans le fond de la page, Chrome dans theme-color) :
+ * celle de ce qui est en haut de l'écran — le ciel de la photo, puis chaque partie de la page.
+ */
+function useBarColor() {
+  useEffect(() => {
+    const root = document.documentElement, body = document.body;
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    const was = [root.style.backgroundColor, body.style.backgroundColor, meta?.content ?? ''];
+    const nav = document.querySelector('.nv-nav');
+    const hex = (c: RGB) => '#' + c.map((v) => Math.min(252, Math.round(v / 4) * 4).toString(16).padStart(2, '0')).join('');
+    let raf = 0, cur = '';
+    const read = () => {
+      raf = 0;
+      const zone = zoneAt(innerWidth / 2, 1, nav);
+      const t = zone?.dataset.tone;
+      let c = DEEP;
+      if (t === 'photo' || t === 'flow') {
+        const cs = [0.15, 0.35, 0.5, 0.65, 0.85].map((f) => imgColor(innerWidth * f, 1)).filter((v): v is RGB => !!v);
+        if (cs.length) c = hex([0, 1, 2].map((i) => cs.reduce((s, v) => s + v[i], 0) / cs.length) as RGB);
+        else if (t === 'photo') c = '#abbebe';
+      } else if (t === 'light') c = SAND;
+      else if (t === 'split' && zone) {
+        const r = zone.getBoundingClientRect();
+        const first = zone.dataset.first === 'light';
+        c = (1 - r.top) / r.height < Number(zone.dataset.split ?? 0.5) === first ? SAND : DEEP;
+      }
+      if (c === cur) return;
+      cur = c;
+      root.style.backgroundColor = c;
+      body.style.backgroundColor = c;
+      meta?.setAttribute('content', c);
+    };
+    const on = () => void (raf ||= requestAnimationFrame(read));
+    read();
+    document.addEventListener('load', on, true);
+    addEventListener('scroll', on, { passive: true });
+    addEventListener('resize', on);
+    return () => {
+      document.removeEventListener('load', on, true);
+      removeEventListener('scroll', on);
+      removeEventListener('resize', on);
+      cancelAnimationFrame(raf);
+      root.style.backgroundColor = was[0];
+      body.style.backgroundColor = was[1];
+      if (meta && was[2]) meta.content = was[2];
+    };
+  }, []);
+}
+
 export function NvSite() {
   useReveal();
+  useBarColor();
   const top = useRef(false);
   useEffect(() => {
     // Arrivée avec une ancre (#tarifs…) : on y va une fois la page posée.
@@ -676,9 +702,8 @@ export function NvSite() {
       <Nav />
       <main>
         <Hero />
-        {/* La photo reste en place ; ce bloc monte par-dessus avec un voile bleu nuit, et le flou de la photo le suit. */}
+        {/* Sans fond : sous son haut se voit le prolongement de la photo, qui se fond dans le bleu nuit de la page. */}
         <div className="nv-flow" data-tone="flow">
-          <div className="nv-fade" aria-hidden="true" />
           <div id="fonctionnalites" className="nv-feats">
             <div className="nv-head" data-in>
               <span className="nv-kicker">Fonctionnalités</span>
