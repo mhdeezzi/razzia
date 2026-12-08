@@ -19,7 +19,7 @@ const TRIAL_DAYS = 3;
 
 const PRICES = {
   premium: { key: 'razzia_premium_mois', name: 'Razzia Premium', amount: 1499, recurring: true },
-  vie: { key: 'razzia_vie', name: 'Razzia à vie', amount: 8900, recurring: false },
+  vie: { key: 'razzia_vie', name: 'Razzia Lifetime', amount: 8900, recurring: false },
 } as const;
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
@@ -103,14 +103,14 @@ const premiumNow = (r: any) => r?.plan === 'vie' || r?.status === 'active' || (r
 
 async function checkout(user: { id: string; email?: string }, f: 'premium' | 'vie'): Promise<Response> {
   const r = await row(user.id);
-  if (r?.plan === 'vie') return bad('Tu as déjà l’accès à vie.', 409);
+  if (r?.plan === 'vie') return bad('Tu as déjà Lifetime.', 409);
   if (f === 'premium' && premiumNow(r)) return bad('Tu es déjà Premium.', 409);
   const cus = await customer(user, r);
   const p = await price(f);
   if (f === 'vie') {
     const pi = await stripe('payment_intents', {
       amount: p.amount, currency: 'eur', customer: cus, automatic_payment_methods: { enabled: true },
-      description: 'Razzia à vie', receipt_email: user.email, metadata: { uid: user.id, formule: 'vie' },
+      description: 'Razzia Lifetime', receipt_email: user.email, metadata: { uid: user.id, formule: 'vie' },
     });
     return json({ secret: pi.client_secret, mode: 'payment', amount: p.amount });
   }
@@ -141,7 +141,7 @@ async function manage(user: { id: string; email?: string }, action: string, setu
     const pm = pmId ? await stripe(`payment_methods/${pmId}`).catch(() => undefined) : undefined;
     return json({
       card: pm?.card ? { brand: pm.card.brand, last4: pm.card.last4, exp: `${String(pm.card.exp_month).padStart(2, '0')}/${String(pm.card.exp_year).slice(2)}`, wallet: pm.card.wallet?.type ?? null } : null,
-      paiements: (charges.data ?? []).filter((c: any) => c.paid).map((c: any) => ({ id: c.id, date: c.created, amount: c.amount, refunded: c.refunded, url: c.receipt_url, label: c.description || (c.amount === PRICES.vie.amount ? 'Razzia à vie' : 'Razzia Premium') })),
+      paiements: (charges.data ?? []).filter((c: any) => c.paid).map((c: any) => ({ id: c.id, date: c.created, amount: c.amount, refunded: c.refunded, url: c.receipt_url, label: c.description || (c.amount === PRICES.vie.amount ? 'Razzia Lifetime' : 'Razzia Premium') })),
     });
   }
   if (action === 'annuler' || action === 'reprendre') {

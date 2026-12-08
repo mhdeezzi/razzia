@@ -16,7 +16,7 @@ const MARBRE: Record<Formule, [string, string]> = { vie: ['#8a6a24', '#3a2a5e'],
 type Tone = 'on' | 'off' | 'wait';
 /** État lisible : pastille (vert actif, rouge résilié, refusé ou terminé) et phrase. */
 function stateOf(f: Formule, a?: Abonnement | null): { tone: Tone; label: string; line: string } {
-  if (f === 'vie') return { tone: 'on', label: 'Actif · à vie', line: 'Tout Razzia, pour toujours. Aucun prélèvement.' };
+  if (f === 'vie') return { tone: 'on', label: 'Actif · Lifetime', line: 'Tout Razzia, pour toujours. Aucun prélèvement.' };
   const end = a?.status === 'trialing' ? a?.trial_end : a?.period_end;
   if (a?.status === 'past_due') return { tone: 'off', label: 'Paiement refusé', line: 'Le dernier prélèvement n’est pas passé : change de carte pour garder Premium.' };
   if ((f === 'essai' || f === 'premium') && a?.cancel_at_period_end && end)
@@ -108,7 +108,7 @@ export function PlanCard() {
                   {row?.essai_utilise ? 'Reprendre Premium' : 'Essayer Premium 3 jours'}
                 </Link>
                 <Link href="/paiement?formule=vie" className="btn glass">
-                  Accès à vie
+                  Lifetime
                 </Link>
               </>
             )}
@@ -124,7 +124,7 @@ export function PlanCard() {
             )}
             {PAY && sub && (
               <Link href="/paiement?formule=vie" className="btn glass">
-                Passer à vie
+                Passer à Lifetime
               </Link>
             )}
             {sub && !row?.cancel_at_period_end && row?.status !== 'past_due' && (
@@ -252,7 +252,7 @@ export function Paywall() {
             {back ? 'Reprendre Premium' : 'Essayer 3 jours gratuits'}
           </Link>
           <Link href="/paiement?formule=vie" className="btn glass btn-lg">
-            Accès à vie · 89 €
+            Lifetime · 89 €
           </Link>
         </div>
         <Link href="/accueil/tarifs" className="paywall-more">

@@ -1,5 +1,5 @@
 // Page d'accueil v2 : visuels des campagnes (fonds photo, iPhone avec de vrais écrans du site), trois sports, simulation
-// en direct à venir, formules Premium (3 jours d'essai) / À vie.
+// en direct à venir, formules Premium (3 jours d'essai) / Lifetime.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { ArrowRight, Broadcast, Check, Minus } from '@phosphor-icons/react';
 import { Link } from './ui.tsx';
@@ -327,7 +327,7 @@ export const PLANS: Array<{ id: string; name: string; price: string; unit: strin
     ],
   },
   {
-    id: 'life', name: 'À vie', price: '89', unit: '€', sub: 'Un seul paiement, sans essai ni abonnement', pitch: 'Tout Premium, pour toujours.', cta: 'Prendre l’accès à vie', tag: 'Le prix de 6 mois',
+    id: 'life', name: 'Lifetime', price: '89', unit: '€', sub: 'Un seul paiement, sans essai ni abonnement', pitch: 'Tout Premium, pour toujours.', cta: 'Prendre Lifetime', tag: 'Le prix de 6 mois',
     items: [
       [true, <><b>Tout Premium</b>, sans limite de durée</>],
       [true, 'La simulation en direct incluse dès sa sortie'],
@@ -346,7 +346,7 @@ export function PlansV3() {
         {PLANS.map((p, i) => (
           <div key={p.id} className={`lp-bezel lp-plan-shell${p.top ? ' is-top' : ''}`} data-reveal style={{ '--d': i } as CSSProperties}>
             <div className={`lp-bezel-in lh-plan mesh has-shader${p.id === 'life' ? ' is-gold' : ''}`}>
-              {/* Premium sur le marbre de nuit, l'accès à vie sur un marbre doré. */}
+              {/* Premium sur le marbre de nuit, Lifetime sur un marbre doré. */}
               <div className="lp-dim">
                 {p.id === 'life' ? <WarpBg c1={GOLD[0]} c2={GOLD[1]} /> : <WarpBg c1={NUIT[0]} c2={NUIT[1]} />}
               </div>
@@ -379,14 +379,14 @@ export function PlansV3() {
 
 export const QA_V2: Array<[string, string]> = [
   ['Qu’est-ce que Razzia fait qu’une IA généraliste ne fait pas ?', 'Une IA généraliste résume ce qu’elle a lu. Razzia rejoue le match : 25 000 fois, avec les compos, la forme, la fatigue et les cotes du moment, sur des données mises à jour avant chaque simulation. Le résultat est une probabilité chiffrée, pas une opinion.'],
-  ['Quels sports et quelles compétitions ?', 'Le football (Ligue 1, Premier League, LaLiga, Serie A, Bundesliga, Ligue des Champions, Ligue Europa), la NBA et le tennis ATP. D’autres sports suivront : ils sont inclus dans Premium et dans l’accès à vie.'],
+  ['Quels sports et quelles compétitions ?', 'Le football (Ligue 1, Premier League, LaLiga, Serie A, Bundesliga, Ligue des Champions, Ligue Europa), la NBA et le tennis ATP. D’autres sports suivront : ils sont inclus dans Premium et dans Lifetime.'],
   ['Que contient Premium ?', 'Tous les matchs des trois sports, matchs phares compris, avec le pronostic Razzia et sa vraie chance, les pronostics par catégorie, les combinés testés, le suivi des tickets et la simulation en direct dès sa sortie. Razzia est réservé aux abonnés : Premium commence par 3 jours d’essai gratuit.'],
-  ['Quelle différence entre Premium et l’accès à vie ?', 'Le contenu est le même : tous les matchs et tous les paris. Premium se paie 14,99 € par mois, sans engagement. L’accès à vie se paie une seule fois, 89 €, le prix de 6 mois, et comprend tout ce qui sortira ensuite, la simulation en direct comprise.'],
-  ['C’est quoi, la simulation en direct ?', 'Bientôt : pendant le match, Razzia relance la simulation après chaque action importante (but, carton, break) à partir du score et du temps qui reste. Elle sera incluse dans Premium et dans l’accès à vie.'],
+  ['Quelle différence entre Premium et Lifetime ?', 'Le contenu est le même : tous les matchs et tous les paris. Premium se paie 14,99 € par mois, sans engagement. Lifetime se paie une seule fois, 89 €, le prix de 6 mois, et comprend tout ce qui sortira ensuite, la simulation en direct comprise.'],
+  ['C’est quoi, la simulation en direct ?', 'Bientôt : pendant le match, Razzia relance la simulation après chaque action importante (but, carton, break) à partir du score et du temps qui reste. Elle sera incluse dans Premium et dans Lifetime.'],
   ['Est-ce que ça marche vraiment ?', 'Le bilan est public et compte tout, même les ratés : les chiffres du jour sont en haut de la page d’accueil et sous chaque programme, sport par sport. Les règles ont aussi été testées sur les deux saisons précédentes, sur des matchs que le moteur n’avait jamais vus.'],
   ['Comment Razzia utilise les cotes ?', 'Les cotes servent de repère : la probabilité affichée mêle le moteur et le marché selon la confiance. Un pari est « Value » quand il passe dans au moins 65 % des simulations avec une cote du marché d’au moins 1,35. Tu vois aussi de quel côté va l’argent.'],
   ['Razzia prend-il mes paris ?', 'Non. Razzia analyse les matchs. Tu joues chez ton bookmaker, Razzia t’aide à choisir et suit ton ticket.'],
-  ['Comment marche l’essai gratuit ?', 'Premium commence par 3 jours gratuits, une fois par compte. La carte est demandée au début, mais rien n’est prélevé pendant l’essai : résilie avant la fin en un clic depuis ton compte et tu ne paies rien. L’accès à vie est un paiement unique, sans essai.'],
+  ['Comment marche l’essai gratuit ?', 'Premium commence par 3 jours gratuits, une fois par compte. La carte est demandée au début, mais rien n’est prélevé pendant l’essai : résilie avant la fin en un clic depuis ton compte et tu ne paies rien. Lifetime est un paiement unique, sans essai.'],
   ['Je peux arrêter quand je veux ?', 'Oui. Premium est sans engagement : l’abonnement s’arrête à la fin du mois en cours, en un clic.'],
   ['C’est réservé aux majeurs ?', 'Oui, Razzia est réservé aux plus de 18 ans. Jouer comporte des risques : endettement, dépendance. Appelle le 09 74 75 13 13 (appel non surtaxé) si besoin.'],
 ];

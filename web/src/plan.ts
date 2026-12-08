@@ -25,7 +25,7 @@ export function formuleOf(a?: Abonnement | null): Formule {
   return 'gratuit';
 }
 
-export const FORMULE_NAME: Record<Formule, string> = { gratuit: 'Gratuit', essai: 'Premium · essai', premium: 'Premium', vie: 'À vie' };
+export const FORMULE_NAME: Record<Formule, string> = { gratuit: 'Gratuit', essai: 'Premium · essai', premium: 'Premium', vie: 'Lifetime' };
 
 /** Session Supabase pour les appels à /api/stripe. */
 export async function token(): Promise<string | undefined> {

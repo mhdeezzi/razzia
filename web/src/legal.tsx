@@ -62,19 +62,19 @@ export const LEGAL: Record<string, { title: string; body: ReactNode }> = {
       <>
         <h2>Formules</h2>
         <p>
-          Razzia propose deux formules : Premium (14,99 € par mois, sans engagement) et À vie (89 €, payés une seule fois, sans
+          Razzia propose deux formules : Premium (14,99 € par mois, sans engagement) et Lifetime (89 €, payés une seule fois, sans
           abonnement). Les prix affichés sont en euros, toutes taxes comprises.
         </p>
         <h2>Essai gratuit</h2>
         <p>
           La formule Premium commence par 3 jours d'essai gratuit, une fois par compte. La carte est demandée au début de l'essai, mais rien n'est prélevé pendant ces 3
-          jours. Sans résiliation avant la fin de l'essai, l'abonnement démarre et le premier mois est prélevé. L'accès à vie étant un paiement unique, il n'a pas d'essai
+          jours. Sans résiliation avant la fin de l'essai, l'abonnement démarre et le premier mois est prélevé. Lifetime étant un paiement unique, il n'a pas d'essai
           gratuit : il se paie à la commande.
         </p>
         <h2>Paiement et renouvellement</h2>
         <p>
           Le paiement se fait par carte, Apple Pay ou Google Pay, via Stripe, prestataire de paiement sécurisé : Razzia ne voit ni ne garde les numéros de carte.
-          L'abonnement Premium se renouvelle automatiquement chaque mois. L'accès à vie ne se renouvelle pas.
+          L'abonnement Premium se renouvelle automatiquement chaque mois. Lifetime ne se renouvelle pas.
         </p>
         <h2>Résiliation</h2>
         <p>L'abonnement Premium est sans engagement : il se résilie en un clic depuis la page Compte et reste actif jusqu'à la fin de la période payée.</p>

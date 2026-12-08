@@ -129,7 +129,7 @@ export function PaymentPage() {
           <div className="pay-dim">
             <WarpBg c1={MARBRE[f][0]} c2={MARBRE[f][1]} />
           </div>
-          <span className="caps">{f === 'vie' ? 'Razzia à vie' : 'Razzia Premium'}</span>
+          <span className="caps">{f === 'vie' ? 'Razzia Lifetime' : 'Razzia Premium'}</span>
           {trial ? (
             <>
               <p className="pay-big">3 jours gratuits</p>
