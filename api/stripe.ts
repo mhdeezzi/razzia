@@ -1,4 +1,4 @@
-// Paiement Stripe : formule Premium (14,99 €/mois, 3 jours d'essai, carte demandée au début) et accès à vie (149 €, une fois).
+// Paiement Stripe : formule Premium (14,99 €/mois, 3 jours d'essai, carte demandée au début) et accès à vie (89 €, une fois).
 //   POST /api/stripe {formule: 'premium' | 'vie'}  (connecté) : prépare le paiement, renvoie le secret du formulaire Stripe
 //   POST /api/stripe {formule: 'gestion' | 'annuler' | 'reprendre' | 'carte' | 'carte-ok'} (connecté) : abonnement géré
 //     dans notre page Compte (carte, reçus, résiliation, reprise, nouvelle carte)
@@ -19,7 +19,7 @@ const TRIAL_DAYS = 3;
 
 const PRICES = {
   premium: { key: 'razzia_premium_mois', name: 'Razzia Premium', amount: 1499, recurring: true },
-  vie: { key: 'razzia_vie', name: 'Razzia à vie', amount: 14900, recurring: false },
+  vie: { key: 'razzia_vie', name: 'Razzia à vie', amount: 8900, recurring: false },
 } as const;
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
@@ -78,12 +78,17 @@ async function who(request: Request): Promise<{ id: string; email?: string } | u
 async function price(f: keyof typeof PRICES): Promise<{ id: string; amount: number }> {
   const p = PRICES[f];
   const found = await stripe(`prices?active=true&lookup_keys[]=${p.key}`);
-  if (found.data?.[0]) return { id: found.data[0].id, amount: found.data[0].unit_amount };
-  const product = await stripe('products', { name: p.name, metadata: { formule: f } });
+  const old = found.data?.[0];
+  if (old && old.unit_amount === p.amount) return { id: old.id, amount: old.unit_amount };
+  // Prix changé dans le code : un nouveau prix Stripe reprend la clé (même produit), l'ancien est archivé. Les
+  // abonnements déjà en cours gardent leur prix.
+  const product = old ? { id: typeof old.product === 'string' ? old.product : old.product.id } : await stripe('products', { name: p.name, metadata: { formule: f } });
   const created = await stripe('prices', {
     product: product.id, currency: 'eur', unit_amount: p.amount, lookup_key: p.key, tax_behavior: 'inclusive',
+    ...(old ? { transfer_lookup_key: true } : {}),
     ...(p.recurring ? { recurring: { interval: 'month' } } : {}),
   });
+  if (old) await stripe(`prices/${old.id}`, { active: false }).catch(() => undefined);
   return { id: created.id, amount: created.unit_amount };
 }
 

@@ -11,7 +11,7 @@ import { PLANS } from './landinghome.tsx';
 const PK = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY;
 type F = 'premium' | 'vie';
 const MARBRE: Record<F, [string, string]> = { premium: ['#2a4f9a', '#7a3a6e'], vie: ['#8a6a24', '#3a2a5e'] };
-const PRIX: Record<F, number> = { premium: 14.99, vie: 149 };
+const PRIX: Record<F, number> = { premium: 14.99, vie: 89 };
 const eur = (v: number) => `${v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 const day = (d: Date) => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
 
@@ -137,7 +137,7 @@ export function PaymentPage() {
             </>
           ) : (
             <>
-              <p className="pay-big">{f === 'vie' ? '149 €' : <>14,99 €<small>/mois</small></>}</p>
+              <p className="pay-big">{f === 'vie' ? '89 €' : <>14,99 €<small>/mois</small></>}</p>
               <p className="pay-then">{f === 'vie' ? 'Un seul paiement, jamais d’abonnement' : 'Sans engagement, résiliable en un clic'}</p>
             </>
           )}

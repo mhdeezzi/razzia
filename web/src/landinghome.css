@@ -101,8 +101,9 @@
 .lh-plan.has-shader .lh-plan-tag { background: var(--c-green); color: #04140b; }
 .lh-plan.is-gold .lh-plan-tag { background: #f2c94c; color: #2a1c02; }
 .lh-plan.is-gold li svg { color: #f2c94c; }
-.lh-plan.is-gold .lp-btn.glass { background: #f2c94c; color: #1d1402; box-shadow: none; }
-.lh-plan.is-gold .lp-btn.glass:hover { background: #f7d66a; }
+.lh-plan.is-gold .lp-btn.btn-primary, .lh-plan.is-gold .lp-btn.btn-primary:hover:not(:disabled) { background: #f2c94c; color: #1d1402; box-shadow: none; }
+@media (hover: hover) and (pointer: fine) { .lh-plan.is-gold .lp-btn.btn-primary:hover:not(:disabled) { background: #f7d66a; } }
+.lh-plan.is-gold .lp-btn-ic { background: rgba(0, 0, 0, 0.12); }
 .lh-plan-n { font: 800 22px/1 var(--display); font-stretch: 82%; text-transform: uppercase; }
 .lh-plan-p { font: 900 64px/0.9 var(--display); font-stretch: 72%; letter-spacing: -0.01em; }
 .lh-plan-p small { margin-left: 6px; font: 600 16px var(--sans); color: var(--text-2); letter-spacing: 0; }

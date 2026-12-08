@@ -327,7 +327,7 @@ export const PLANS: Array<{ id: string; name: string; price: string; unit: strin
     ],
   },
   {
-    id: 'life', name: 'À vie', price: '149', unit: '€', sub: 'Un seul paiement, sans essai ni abonnement', pitch: 'Tout Premium, pour toujours.', cta: 'Prendre l’accès à vie', tag: 'Le prix de 10 mois',
+    id: 'life', name: 'À vie', price: '89', unit: '€', sub: 'Un seul paiement, sans essai ni abonnement', pitch: 'Tout Premium, pour toujours.', cta: 'Prendre l’accès à vie', tag: 'Le prix de 6 mois',
     items: [
       [true, <><b>Tout Premium</b>, sans limite de durée</>],
       [true, 'La simulation en direct incluse dès sa sortie'],
@@ -358,7 +358,7 @@ export function PlansV3() {
               </p>
               <p className="lh-plan-sub">{p.sub}</p>
               <p className="lh-plan-pitch">{p.pitch}</p>
-              <Btn href={p.id === 'free' ? SIGNUP : `/paiement?formule=${p.id === 'life' ? 'vie' : 'premium'}`} ghost={!p.top}>
+              <Btn href={p.id === 'free' ? SIGNUP : `/paiement?formule=${p.id === 'life' ? 'vie' : 'premium'}`} ghost={!p.top && p.id !== 'life'}>
                 {p.cta}
               </Btn>
               <ul>
@@ -381,7 +381,7 @@ export const QA_V2: Array<[string, string]> = [
   ['Qu’est-ce que Razzia fait qu’une IA généraliste ne fait pas ?', 'Une IA généraliste résume ce qu’elle a lu. Razzia rejoue le match : 25 000 fois, avec les compos, la forme, la fatigue et les cotes du moment, sur des données mises à jour avant chaque simulation. Le résultat est une probabilité chiffrée, pas une opinion.'],
   ['Quels sports et quelles compétitions ?', 'Le football (Ligue 1, Premier League, LaLiga, Serie A, Bundesliga, Ligue des Champions, Ligue Europa), la NBA et le tennis ATP. D’autres sports suivront : ils sont inclus dans Premium et dans l’accès à vie.'],
   ['Que contient Premium ?', 'Tous les matchs des trois sports, matchs phares compris, avec le pronostic Razzia et sa vraie chance, les pronostics par catégorie, les combinés testés, le suivi des tickets et la simulation en direct dès sa sortie. Razzia est réservé aux abonnés : Premium commence par 3 jours d’essai gratuit.'],
-  ['Quelle différence entre Premium et l’accès à vie ?', 'Le contenu est le même : tous les matchs et tous les paris. Premium se paie 14,99 € par mois, sans engagement. L’accès à vie se paie une seule fois, 149 €, le prix de 10 mois, et comprend tout ce qui sortira ensuite, la simulation en direct comprise.'],
+  ['Quelle différence entre Premium et l’accès à vie ?', 'Le contenu est le même : tous les matchs et tous les paris. Premium se paie 14,99 € par mois, sans engagement. L’accès à vie se paie une seule fois, 89 €, le prix de 6 mois, et comprend tout ce qui sortira ensuite, la simulation en direct comprise.'],
   ['C’est quoi, la simulation en direct ?', 'Bientôt : pendant le match, Razzia relance la simulation après chaque action importante (but, carton, break) à partir du score et du temps qui reste. Elle sera incluse dans Premium et dans l’accès à vie.'],
   ['Est-ce que ça marche vraiment ?', 'Le bilan est public et compte tout, même les ratés : les chiffres du jour sont en haut de la page d’accueil et sous chaque programme, sport par sport. Les règles ont aussi été testées sur les deux saisons précédentes, sur des matchs que le moteur n’avait jamais vus.'],
   ['Comment Razzia utilise les cotes ?', 'Les cotes servent de repère : la probabilité affichée mêle le moteur et le marché selon la confiance. Un pari est « Value » quand il passe dans au moins 65 % des simulations avec une cote du marché d’au moins 1,35. Tu vois aussi de quel côté va l’argent.'],
