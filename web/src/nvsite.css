@@ -380,6 +380,7 @@
   .nv-hero-copy > p { margin: 8px 0 14px; max-width: 36ch; font-size: 13.5px; line-height: 1.45; }
   .nv-cta { gap: 8px; }
   .nv-cta .nv-btn { --h: 36px; padding: 0 12px 0 14px; font-size: 13.5px; }
+  .nv-feats { padding-top: clamp(104px, 17svh, 150px); }
   .nv-proof-row { grid-template-columns: minmax(0, 1fr); }
   .nv-proof-row div { padding: 22px 0; }
   .nv-proof-row div + div { border-left: 0; border-top: 1px solid rgba(255, 255, 255, 0.12); }
