@@ -3,16 +3,21 @@
 // Ne remplace rien pour l'instant : la page d'accueil actuelle reste sur / et /accueil.
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { ArrowRight, Basketball, Check, CheckCircle, List as MenuIcon, Plus, SoccerBall, TennisBall, X } from '@phosphor-icons/react';
+// Police arrondie (comme l'exemple envoyé) : alphabet latin seulement, les fichiers japonais ne sont pas chargés.
 import '@fontsource-variable/inter-tight';
 import { Link } from './ui.tsx';
 import { loadRecord } from './record.tsx';
 import { WarpBg } from './shaders.tsx';
 import { PLANS, Phone, QA_V2, SIGNUP } from './landinghome.tsx';
 import './nvsite.css';
-import falaise from './assets/nv/falaise-2560.webp';
-import falaise4k from './assets/nv/falaise-3840.webp';
-import falaise1280 from './assets/nv/falaise-1280.webp';
-import falaiseTel from './assets/nv/falaise-tel.webp';
+// Photo d'origine (Unsplash, 5400 px) en AVIF de haute qualité, couleurs non sous-échantillonnées ; JPEG pour les
+// navigateurs sans AVIF. Le WebP précédent lissait le grain de la roche et faisait des marches dans le ciel.
+import falaise4k from './assets/nv/falaise-3840.avif';
+import falaise2k from './assets/nv/falaise-2560.avif';
+import falaise1280 from './assets/nv/falaise-1280.avif';
+import falaiseJpg from './assets/nv/falaise-2560.jpg';
+import falaiseTel from './assets/nv/falaise-tel.avif';
+import falaiseTelJpg from './assets/nv/falaise-tel.jpg';
 import markBlanc from './assets/nv/razzia-mark-blanc.webp';
 import progFoot from './assets/lp/prog-foot.webp';
 import vilTop from './assets/lp/foot-vil-top.webp';
@@ -53,31 +58,108 @@ function Btn({ href, children, kind = 'main', small }: { href: string; children:
   );
 }
 
-/** Couleur du menu : on regarde quelle zone (data-tone) passe sous la barre ; la dernière dans l'ordre de la page gagne. */
-function useTone(y = 34): 'light' | 'dark' {
-  const [tone, setTone] = useState<'light' | 'dark'>('light');
+// ——— Couleur du menu, élément par élément ———
+// Chaque élément du menu (logo, liens, burger) regarde ce qui est juste sous lui : la photo (on lit ses pixels), le
+// fondu qui la recouvre en descendant, un dégradé, une carte sombre… et passe en noir sur du clair, en blanc sur du
+// foncé.
+const DEEP_L = 0.1; // clarté du bleu nuit (#0b1b20)
+// Opacité du voile bleu nuit dans le fondu, de haut en bas (mêmes repères que .nv-fade-tint dans nvsite.css).
+const FADE: Array<[number, number]> = [[0, 0], [0.3, 0.3], [0.6, 0.78], [0.85, 1], [1, 1]];
+const fadeAt = (f: number) => {
+  for (let i = 1; i < FADE.length; i++) {
+    const [x0, y0] = FADE[i - 1], [x1, y1] = FADE[i];
+    if (f <= x1) return y0 + ((y1 - y0) * Math.max(0, f - x0)) / (x1 - x0);
+  }
+  return 1;
+};
+
+/** Pixels de la photo, réduite à 200 px de large, pour lire sa clarté sous un point de l'écran. */
+const photo: { src: string; w: number; h: number; px: Uint8ClampedArray | null } = { src: '', w: 0, h: 0, px: null };
+function photoLight(x: number, y: number): number | null {
+  const img = document.querySelector<HTMLImageElement>('.nv-photo img');
+  if (!img || !img.complete || !img.naturalWidth) return null;
+  if (photo.src !== img.currentSrc) {
+    const w = 200, h = Math.round((200 * img.naturalHeight) / img.naturalWidth);
+    const cv = document.createElement('canvas');
+    cv.width = w;
+    cv.height = h;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, w, h);
+    Object.assign(photo, { src: img.currentSrc, w, h, px: ctx.getImageData(0, 0, w, h).data });
+  }
+  // Même calcul que object-fit: cover et object-position.
+  const r = img.getBoundingClientRect();
+  const s = Math.max(r.width / img.naturalWidth, r.height / img.naturalHeight);
+  const dw = img.naturalWidth * s, dh = img.naturalHeight * s;
+  const [px, py] = getComputedStyle(img).objectPosition.split(' ').map((v) => parseFloat(v) / 100);
+  const u = (x - r.left - (r.width - dw) * px) / dw, v = (y - r.top - (r.height - dh) * py) / dh;
+  if (!photo.px || u < 0 || u > 1 || v < 0 || v > 1) return null;
+  let sum = 0, n = 0;
+  for (let dy = -2; dy <= 2; dy++)
+    for (let dx = -3; dx <= 3; dx++) {
+      const cx = Math.min(photo.w - 1, Math.max(0, Math.round(u * photo.w) + dx));
+      const cy = Math.min(photo.h - 1, Math.max(0, Math.round(v * photo.h) + dy));
+      const k = (cy * photo.w + cx) * 4;
+      sum += (0.2126 * photo.px[k] + 0.7152 * photo.px[k + 1] + 0.0722 * photo.px[k + 2]) / 255;
+      n++;
+    }
+  return sum / n;
+}
+
+/** Clarté (0 noir, 1 blanc) de ce qui est affiché sous un point, d'après la zone [data-tone] la plus proche. */
+function lightAt(x: number, y: number, nav: Element): number {
+  const hit = document.elementsFromPoint(x, y).find((e) => !nav.contains(e));
+  const zone = hit?.closest<HTMLElement>('[data-tone]');
+  if (!zone) return DEEP_L;
+  const t = zone.dataset.tone;
+  if (t === 'light') return 0.85;
+  if (t === 'dark') return DEEP_L;
+  const r = zone.getBoundingClientRect();
+  if (t === 'photo') return photoLight(x, y) ?? 0.7;
+  if (t === 'flow') {
+    // Le haut du bloc recouvre la photo restée en place : photo et voile mélangés selon l'opacité du voile.
+    const fade = zone.querySelector('.nv-fade')?.getBoundingClientRect();
+    if (!fade || y >= fade.bottom) return DEEP_L;
+    const a = fadeAt((y - fade.top) / fade.height);
+    return (photoLight(x, y) ?? 0.5) * (1 - a) + DEEP_L * a;
+  }
+  if (t === 'split') {
+    // Dégradé vertical : un ton au-dessus de la limite, l'autre en dessous.
+    const top = zone.dataset.first === 'light' ? 0.85 : DEEP_L;
+    return (y - r.top) / r.height < Number(zone.dataset.split ?? 0.5) ? top : 0.95 - top;
+  }
+  return DEEP_L;
+}
+
+function useAdaptiveTone(nav: React.RefObject<HTMLElement>) {
   useEffect(() => {
     let raf = 0;
     const read = () => {
       raf = 0;
-      let t: 'light' | 'dark' = 'dark';
-      document.querySelectorAll<HTMLElement>('.nv [data-tone]').forEach((z) => {
-        const r = z.getBoundingClientRect();
-        if (r.top <= y && r.bottom > y) t = z.dataset.tone === 'light' ? 'light' : 'dark';
+      const el = nav.current;
+      if (!el) return;
+      el.querySelectorAll<HTMLElement>('[data-adapt]').forEach((it) => {
+        const r = it.getBoundingClientRect();
+        if (!r.width) return;
+        // Trois points sur la largeur de l'élément : un logo à cheval sur deux fonds prend la moyenne.
+        const l = [0.2, 0.5, 0.8].reduce((s, f) => s + lightAt(r.left + r.width * f, r.top + r.height / 2, el), 0) / 3;
+        it.dataset.on = l > 0.55 ? 'light' : 'dark';
       });
-      setTone(t);
     };
     const on = () => void (raf ||= requestAnimationFrame(read));
     read();
+    const img = document.querySelector('.nv-photo img');
+    img?.addEventListener('load', on);
     addEventListener('scroll', on, { passive: true });
     addEventListener('resize', on);
     return () => {
+      img?.removeEventListener('load', on);
       removeEventListener('scroll', on);
       removeEventListener('resize', on);
       cancelAnimationFrame(raf);
     };
-  }, [y]);
-  return tone;
+  }, [nav]);
 }
 
 /** Apparition au défilement, une seule fois. */
@@ -98,7 +180,8 @@ const LINKS: Array<[string, string]> = [
 ];
 
 function Nav() {
-  const tone = useTone();
+  const ref = useRef<HTMLElement>(null);
+  useAdaptiveTone(ref);
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -107,25 +190,27 @@ function Nav() {
     return () => removeEventListener('keydown', key);
   }, [open]);
   return (
-    <nav className={`nv-nav on-${tone}`}>
-      <a href="#haut" className="nv-mark" aria-label="Razzia, haut de page" onClick={(e) => jump(e, 'haut')}>
+    <nav className="nv-nav" ref={ref}>
+      <a href="#haut" className="nv-mark" data-adapt aria-label="Razzia, haut de page" onClick={(e) => jump(e, 'haut')}>
         <img src={markBlanc} alt="" width={48} height={31} />
       </a>
       <div className="nv-links">
         {LINKS.map(([id, label]) => (
-          <a key={id} href={`#${id}`} onClick={(e) => jump(e, id)}>
+          <a key={id} href={`#${id}`} data-adapt onClick={(e) => jump(e, id)}>
             {label}
           </a>
         ))}
       </div>
       <div className="nv-nav-r">
-        <Link href="/compte" className="nv-login">
-          Se connecter
-        </Link>
+        <span className="nv-login-w" data-adapt>
+          <Link href="/compte" className="nv-login">
+            Se connecter
+          </Link>
+        </span>
         <Btn href={SIGNUP} small>
           Essayer<span className="nv-wide"> gratuitement</span>
         </Btn>
-        <button type="button" className="nv-burger" aria-label={open ? 'Fermer le menu' : 'Ouvrir le menu'} aria-expanded={open} aria-controls="nv-menu" onClick={() => setOpen((o) => !o)}>
+        <button type="button" className="nv-burger" data-adapt aria-label={open ? 'Fermer le menu' : 'Ouvrir le menu'} aria-expanded={open} aria-controls="nv-menu" onClick={() => setOpen((o) => !o)}>
           {open ? <X size={20} weight="bold" /> : <MenuIcon size={20} weight="bold" />}
         </button>
       </div>
@@ -143,15 +228,54 @@ function Nav() {
   );
 }
 
+/**
+ * Le flou de la photo suit le haut du bloc qui monte. Les couches restent à la taille de l'écran (jamais en dehors),
+ * seul leur masque descend avec le défilement ; elles sont coupées quand le fondu n'est pas à l'écran.
+ */
+function useFadeBlur() {
+  useEffect(() => {
+    const hero = document.querySelector<HTMLElement>('.nv-hero');
+    const fade = document.querySelector<HTMLElement>('.nv-fade');
+    if (!hero || !fade) return;
+    let raf = 0;
+    const set = () => {
+      raf = 0;
+      const r = fade.getBoundingClientRect();
+      const on = r.top < innerHeight && r.bottom > 0;
+      hero.toggleAttribute('data-blur', on);
+      if (!on) return;
+      hero.style.setProperty('--ft', `${r.top}px`);
+      hero.style.setProperty('--fh', `${r.height}px`);
+    };
+    const on = () => void (raf ||= requestAnimationFrame(set));
+    set();
+    addEventListener('scroll', on, { passive: true });
+    addEventListener('resize', on);
+    return () => {
+      removeEventListener('scroll', on);
+      removeEventListener('resize', on);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+}
+
 function Hero() {
+  useFadeBlur();
   return (
-    <header id="haut" className="nv-hero" data-tone="light">
+    <header id="haut" className="nv-hero" data-tone="photo">
       <picture className="nv-photo">
-        <source media="(max-width: 700px)" srcSet={falaiseTel} />
-        <img src={falaise} srcSet={`${falaise1280} 1280w, ${falaise} 2560w, ${falaise4k} 3840w`} sizes="100vw" alt="Un homme au bord d’une falaise, face à une vallée de montagnes dans la brume." {...{ fetchpriority: "high" }} decoding="async" />
+        <source media="(max-width: 700px)" type="image/avif" srcSet={falaiseTel} />
+        <source media="(max-width: 700px)" srcSet={falaiseTelJpg} />
+        <source type="image/avif" srcSet={`${falaise1280} 1280w, ${falaise2k} 2560w, ${falaise4k} 3840w`} sizes="100vw" />
+        <img src={falaiseJpg} alt="Un homme au bord d’une falaise, face à une vallée de montagnes dans la brume." {...{ fetchpriority: 'high' }} />
       </picture>
-      {/* Sous la ligne des crêtes, le fond devient sombre : le menu passe en blanc. */}
-      <i className="nv-hero-low" data-tone="dark" aria-hidden="true" />
+      {/* Flou par paliers, collé au haut du bloc qui monte (--ft, --fh posés par useFadeBlur). */}
+      <div className="nv-blur" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+        <i />
+      </div>
       <div className="nv-hero-copy">
         <h1>
           <span className="nv-line" style={{ '--d': 0 } as CSSProperties}>Le match, 25 000 fois</span>
@@ -342,7 +466,7 @@ function Plans() {
         {PLANS.map((p) => {
           const life = p.id === 'life';
           return (
-            <article key={p.id} className={`nv-plan ${life ? 'is-life' : 'is-premium'}`} data-in>
+            <article key={p.id} className={`nv-plan ${life ? 'is-life' : 'is-premium'}`} data-tone="dark" data-in>
               {/* Marbre aux couleurs de la photo : vallée bleu nuit pour Premium, falaise dorée pour Lifetime. */}
               <WarpBg c1="#000000" palette={life ? MARBRE_FALAISE : MARBRE_VALLEE} />
               <i className="nv-plan-veil" aria-hidden="true" />
@@ -406,8 +530,7 @@ function Faq() {
 
 function Final() {
   return (
-    <section className="nv-final" data-tone="light">
-      <i className="nv-final-low" data-tone="dark" aria-hidden="true" />
+    <section className="nv-final" data-tone="split" data-first="light" data-split="0.5">
       <div className="nv-final-copy" data-in>
         <h2>
           Ce soir,
@@ -468,26 +591,12 @@ export function NvSite() {
   }, []);
   return (
     <div className="nv">
-      {/* Bords arrondis des titres : léger flou puis seuil sur la transparence (police de l'exemple, un peu plus ronde). */}
-      <svg className="nv-defs" width="0" height="0" aria-hidden="true">
-        <filter id="nv-round" x="-5%" y="-10%" width="110%" height="120%">
-          <feGaussianBlur stdDeviation="1.1" />
-          <feComponentTransfer>
-            <feFuncA type="linear" slope="9" intercept="-4" />
-          </feComponentTransfer>
-        </filter>
-        <filter id="nv-round-l" x="-5%" y="-10%" width="110%" height="120%">
-          <feGaussianBlur stdDeviation="1.6" />
-          <feComponentTransfer>
-            <feFuncA type="linear" slope="9" intercept="-4" />
-          </feComponentTransfer>
-        </filter>
-      </svg>
       <Nav />
       <main>
         <Hero />
-        <div className="nv-flow" data-tone="dark">
-          <div className="nv-mirror" aria-hidden="true" style={{ '--m-pc': `url(${falaise1280})`, '--m-tel': `url(${falaiseTel})` } as CSSProperties} />
+        {/* La photo reste en place ; ce bloc monte par-dessus avec un voile bleu nuit, et le flou de la photo le suit. */}
+        <div className="nv-flow" data-tone="flow">
+          <div className="nv-fade" aria-hidden="true" />
           <div id="fonctionnalites" className="nv-feats">
             <div className="nv-head" data-in>
               <span className="nv-kicker">Fonctionnalités</span>
@@ -500,10 +609,7 @@ export function NvSite() {
           <Proof />
         </div>
         {/* La remontée : du fond de la vallée vers le ciel de la photo, avant les formules sur fond clair. */}
-        <div className="nv-rise" aria-hidden="true">
-          <i data-tone="dark" />
-          <i data-tone="light" />
-        </div>
+        <div className="nv-rise" aria-hidden="true" data-tone="split" data-first="dark" data-split="0.62" />
         <Plans />
         <Faq />
         <Final />
