@@ -1,0 +1,492 @@
+// Nouveau site d'accueil en construction (/nvsite) : photo plein écran, slogan en bas à gauche, logo Razzia en blanc,
+// menu transparent qui passe du noir au blanc selon le fond, puis la photo prolongée en dégradé avec les écrans du site.
+// Ne remplace rien pour l'instant : la page d'accueil actuelle reste sur / et /accueil.
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
+import { ArrowRight, Basketball, Check, CheckCircle, List as MenuIcon, Plus, SoccerBall, TennisBall, X } from '@phosphor-icons/react';
+import '@fontsource-variable/inter-tight';
+import { Link } from './ui.tsx';
+import { loadRecord } from './record.tsx';
+import { PLANS, Phone, QA_V2, SIGNUP } from './landinghome.tsx';
+import './nvsite.css';
+import falaise from './assets/nv/falaise.webp';
+import falaise1100 from './assets/nv/falaise-1100.webp';
+import falaiseTel from './assets/nv/falaise-tel.webp';
+import markBlanc from './assets/nv/razzia-mark-blanc.webp';
+import progFoot from './assets/lp/prog-foot.webp';
+import vilTop from './assets/lp/foot-vil-top.webp';
+import vilPick from './assets/lp/foot-vil-pick.webp';
+import flip from './assets/lp/nba-flip-verdict.webp';
+import suivi from './assets/lp/suivi-tk.webp';
+
+const still = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Défilement doux vers une partie de la page (menu, boutons « Voir… »). */
+function jump(e: MouseEvent, id: string) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  e.preventDefault();
+  el.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' });
+  history.replaceState(history.state, '', `#${id}`);
+}
+
+/** Boutons repris de Wensity : blanc bombé à double contour, ou verre discret ; la flèche glisse au survol. */
+function Btn({ href, children, kind = 'main', small }: { href: string; children: ReactNode; kind?: 'main' | 'glass' | 'dark' | 'line'; small?: boolean }) {
+  const cls = `nv-btn is-${kind}${small ? ' is-small' : ''}`;
+  const inner = (
+    <>
+      <span>{children}</span>
+      <ArrowRight className="nv-btn-ar" size={small ? 14 : 16} weight="bold" />
+    </>
+  );
+  if (href.startsWith('#'))
+    return (
+      <a href={href} className={cls} onClick={(e) => jump(e, href.slice(1))}>
+        {inner}
+      </a>
+    );
+  return (
+    <Link href={href} className={cls}>
+      {inner}
+    </Link>
+  );
+}
+
+/** Couleur du menu : on regarde quelle zone (data-tone) passe sous la barre ; la dernière dans l'ordre de la page gagne. */
+function useTone(y = 34): 'light' | 'dark' {
+  const [tone, setTone] = useState<'light' | 'dark'>('light');
+  useEffect(() => {
+    let raf = 0;
+    const read = () => {
+      raf = 0;
+      let t: 'light' | 'dark' = 'dark';
+      document.querySelectorAll<HTMLElement>('.nv [data-tone]').forEach((z) => {
+        const r = z.getBoundingClientRect();
+        if (r.top <= y && r.bottom > y) t = z.dataset.tone === 'light' ? 'light' : 'dark';
+      });
+      setTone(t);
+    };
+    const on = () => void (raf ||= requestAnimationFrame(read));
+    read();
+    addEventListener('scroll', on, { passive: true });
+    addEventListener('resize', on);
+    return () => {
+      removeEventListener('scroll', on);
+      removeEventListener('resize', on);
+      cancelAnimationFrame(raf);
+    };
+  }, [y]);
+  return tone;
+}
+
+/** Apparition au défilement, une seule fois. */
+function useReveal() {
+  useEffect(() => {
+    const els = [...document.querySelectorAll<HTMLElement>('.nv [data-in]')];
+    if (still()) return void els.forEach((e) => e.classList.add('is-in'));
+    const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && (e.target.classList.add('is-in'), io.unobserve(e.target))), { rootMargin: '0px 0px -12% 0px' });
+    els.forEach((e) => io.observe(e));
+    return () => io.disconnect();
+  }, []);
+}
+
+const LINKS: Array<[string, string]> = [
+  ['fonctionnalites', 'Fonctionnalités'],
+  ['tarifs', 'Tarifs'],
+  ['questions', 'Questions'],
+];
+
+function Nav() {
+  const tone = useTone();
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, [open]);
+  return (
+    <nav className={`nv-nav on-${tone}`}>
+      <a href="#haut" className="nv-mark" aria-label="Razzia, haut de page" onClick={(e) => jump(e, 'haut')}>
+        <img src={markBlanc} alt="" width={48} height={31} />
+      </a>
+      <div className="nv-links">
+        {LINKS.map(([id, label]) => (
+          <a key={id} href={`#${id}`} onClick={(e) => jump(e, id)}>
+            {label}
+          </a>
+        ))}
+      </div>
+      <div className="nv-nav-r">
+        <Link href="/compte" className="nv-login">
+          Se connecter
+        </Link>
+        <Btn href={SIGNUP} small>
+          Essayer<span className="nv-wide"> gratuitement</span>
+        </Btn>
+        <button type="button" className="nv-burger" aria-label={open ? 'Fermer le menu' : 'Ouvrir le menu'} aria-expanded={open} aria-controls="nv-menu" onClick={() => setOpen((o) => !o)}>
+          {open ? <X size={20} weight="bold" /> : <MenuIcon size={20} weight="bold" />}
+        </button>
+      </div>
+      {open && (
+        <div id="nv-menu" className="nv-menu" onClick={() => setOpen(false)}>
+          {LINKS.map(([id, label]) => (
+            <a key={id} href={`#${id}`} onClick={(e) => jump(e, id)}>
+              {label}
+            </a>
+          ))}
+          <Link href="/compte">Se connecter</Link>
+        </div>
+      )}
+    </nav>
+  );
+}
+
+function Hero() {
+  return (
+    <header id="haut" className="nv-hero" data-tone="light">
+      <picture className="nv-photo">
+        <source media="(max-width: 700px)" srcSet={falaiseTel} />
+        <img src={falaise} srcSet={`${falaise1100} 1100w, ${falaise} 2000w`} sizes="100vw" alt="Un homme au bord d’une falaise, face à une vallée de montagnes dans la brume." {...{ fetchpriority: "high" }} decoding="async" />
+      </picture>
+      {/* Sous la ligne des crêtes, le fond devient sombre : le menu passe en blanc. */}
+      <i className="nv-hero-low" data-tone="dark" aria-hidden="true" />
+      <div className="nv-hero-copy">
+        <h1>
+          <span className="nv-line" style={{ '--d': 0 } as CSSProperties}>Le match, 25 000 fois</span>
+          <span className="nv-line" style={{ '--d': 1 } as CSSProperties}>avant le vrai.</span>
+        </h1>
+        <p className="nv-line" style={{ '--d': 2 } as CSSProperties}>
+          Razzia rejoue chaque match avant le coup d’envoi : qui gagne, de combien, et quel pari passe le plus souvent.
+        </p>
+        <div className="nv-cta nv-line" style={{ '--d': 3 } as CSSProperties}>
+          <Btn href={SIGNUP}>Essayer 3 jours gratuits</Btn>
+          <Btn href="#fonctionnalites" kind="glass">
+            Voir comment
+          </Btn>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+type Feat = { id: string; n: string; kicker: string; t: ReactNode; d: ReactNode; pts: string[]; src: string; color?: 'noir' | 'bleu' | 'graphite'; chip: ReactNode };
+
+const FEATS: Feat[] = [
+  {
+    id: 'programme', n: '01', kicker: 'Le programme', src: progFoot,
+    t: <>Tous les matchs du soir,<br />au même endroit.</>,
+    d: 'Foot, NBA et tennis ATP : chaque match avec ses cotes, les compos et le favori de Razzia, sur une seule page.',
+    pts: ['Ligue 1, Premier League, LaLiga, Serie A, Bundesliga, Ligue des Champions, Ligue Europa', 'NBA et tennis ATP', 'Toute la journée simulée en un clic'],
+    chip: (
+      <div className="nv-chip nv-chip-sports">
+        <span className="nv-chip-k">Ce soir</span>
+        <b>20 matchs simulés</b>
+        <span className="nv-chip-ic">
+          <SoccerBall size={16} weight="fill" /> <Basketball size={16} weight="fill" /> <TennisBall size={16} weight="fill" />
+        </span>
+      </div>
+    ),
+  },
+  {
+    id: 'simulation', n: '02', kicker: 'La simulation', src: vilTop, color: 'bleu',
+    t: <>Le match joué 25 000 fois<br />avant le coup d’envoi.</>,
+    d: 'Forme, fatigue, absents, compos officielles : Razzia rejoue la rencontre et en tire le score le plus probable, les buteurs et le déroulé du match.',
+    pts: ['Score le plus probable et déroulé du match', 'Compos officielles : relance 30 minutes avant', 'Absents de dernière minute pris en compte'],
+    chip: (
+      <div className="nv-chip nv-chip-count">
+        <span className="nv-chip-k">Villarreal ou nul</span>
+        <b className="nv-num">21 690</b>
+        <span className="nv-chip-sub">matchs gagnés sur 25 000 simulés</span>
+        <i className="nv-chip-bar"><i style={{ width: '87%' }} /></i>
+      </div>
+    ),
+  },
+  {
+    id: 'pari', n: '03', kicker: 'Le pari', src: vilPick,
+    t: <>Le pari qui passe le plus souvent,<br />et sa vraie cote.</>,
+    d: 'Vainqueur, double chance, handicap, sets, buteurs : chaque pari avec sa vraie chance. La Cote Razzia se lit à côté de la cote du bookmaker, et tu vois l’écart d’un coup d’œil.',
+    pts: ['Pronostics par catégorie', 'Combinés testés en foot et en tennis', 'Razzia assuré et Value signalés'],
+    chip: (
+      <div className="nv-chip nv-chip-odds">
+        <span className="nv-chip-k">Villarreal ou nul</span>
+        <p>
+          <span>Cote Razzia</span>
+          <b className="mono">1,15</b>
+        </p>
+        <p>
+          <span>Cote</span>
+          <b className="mono">1,07</b>
+        </p>
+      </div>
+    ),
+  },
+  {
+    id: 'serre', n: '04', kicker: 'Pile ou face', src: flip, color: 'graphite',
+    t: <>Quand c’est trop serré,<br />Razzia te le dit.</>,
+    d: 'Un match à pile ou face est marqué « Déconseillé », avec le pari plus sûr à la place. Le meilleur pari, c’est parfois de ne pas parier.',
+    pts: ['Matchs imprévisibles signalés', 'Le handicap qui passe plus souvent', 'Aucun pronostic forcé'],
+    chip: (
+      <div className="nv-chip nv-chip-warn">
+        <span className="nv-tag-red">Déconseillé</span>
+        <p>
+          Plus sûr : <b>Clippers +10,5</b>
+        </p>
+        <span className="nv-chip-sub">passe dans 80,1 % des simulations</span>
+      </div>
+    ),
+  },
+  {
+    id: 'suivi', n: '05', kicker: 'Ton suivi', src: suivi,
+    t: <>Ton ticket se coche tout seul,<br />en direct.</>,
+    d: 'Ajoute tes paris d’un geste. Simples ou combinés, chaque sélection est validée dès qu’elle passe, et le gain se met à jour.',
+    pts: ['Simples et combinés', 'Cotes en direct', 'Chaque sélection validée toute seule'],
+    chip: (
+      <div className="nv-stack">
+        {[
+          ['Alcaraz gagne', 'Shelton – Alcaraz · 1,29'],
+          ['Ruud gagne', 'Tirante – Ruud · 1,62'],
+          ['Mensik gagne', 'Ymer – Mensik · 1,38'],
+        ].map(([t, s], i) => (
+          <div key={t} className="nv-note" style={{ '--k': i } as CSSProperties}>
+            <span className="nv-note-ic">
+              <CheckCircle size={18} weight="fill" />
+            </span>
+            <div>
+              <b>{t}</b>
+              <span>{s}</span>
+            </div>
+            <span className="nv-note-t">{i === 0 ? 'à l’instant' : `${i * 2} min`}</span>
+          </div>
+        ))}
+      </div>
+    ),
+  },
+];
+
+/** Une fonctionnalité : texte à gauche, l'écran du site à droite dans l'iPhone, une carte en verre posée dessus. */
+function Feature({ f }: { f: Feat }) {
+  return (
+    <section className="nv-feat" aria-labelledby={`nv-${f.id}`}>
+      <div className="nv-feat-copy" data-in>
+        <span className="nv-kicker">
+          <i>{f.n}</i> {f.kicker}
+        </span>
+        <h2 id={`nv-${f.id}`}>{f.t}</h2>
+        <p>{f.d}</p>
+        <ul>
+          {f.pts.map((p) => (
+            <li key={p}>
+              <Check size={15} weight="bold" /> {p}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="nv-feat-shot" data-in>
+        <span className="nv-halo" aria-hidden="true" />
+        <div className="nv-tilt">
+          <Phone src={f.src} color={f.color} lazy />
+        </div>
+        <div className="nv-float" aria-hidden="true">{f.chip}</div>
+      </div>
+    </section>
+  );
+}
+
+/** Bilan public, le même que sur le site ; derniers chiffres relevés à la main si le bilan ne répond pas. */
+const PROOF: Array<{ sport: 'foot' | 'nba' | 'atp'; name: string; won: number; n: number }> = [
+  { sport: 'foot', name: 'Football', won: 37, n: 40 },
+  { sport: 'nba', name: 'NBA', won: 124, n: 143 },
+  { sport: 'atp', name: 'Tennis ATP', won: 85, n: 102 },
+];
+
+function Proof() {
+  const [rows, setRows] = useState(PROOF);
+  useEffect(() => {
+    let on = true;
+    void Promise.all(PROOF.map((p) => loadRecord(p.sport).then((r) => ({ ...p, won: r.rows.filter((x) => x.won).length, n: r.rows.length }))))
+      .then((list) => on && list.every((x) => x.n >= 5) && setRows(list))
+      .catch(() => undefined);
+    return () => void (on = false);
+  }, []);
+  return (
+    <section className="nv-proof" data-in aria-label="Bilan public">
+      <p className="nv-proof-t">Bilan public depuis le début de la saison. Tout est compté, même les ratés.</p>
+      <div className="nv-proof-row">
+        {rows.map((r) => (
+          <div key={r.sport}>
+            <b>{Math.round((r.won / r.n) * 100)} %</b>
+            <span>
+              {r.name} · {r.won} sur {r.n}
+            </span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Plans() {
+  return (
+    <section id="tarifs" className="nv-plans" data-tone="light">
+      <div className="nv-head" data-in>
+        <span className="nv-kicker">Tarifs</span>
+        <h2>Deux formules, tout Razzia dans les deux.</h2>
+        <p>Premium commence par 3 jours d’essai gratuit. Lifetime se paie une seule fois.</p>
+      </div>
+      <div className="nv-plan-grid">
+        {PLANS.map((p) => {
+          const life = p.id === 'life';
+          return (
+            <article key={p.id} className={`nv-plan ${life ? 'is-life' : 'is-premium'}`} data-in>
+              {p.tag && <span className="nv-plan-tag">{p.tag}</span>}
+              <h3>{p.name}</h3>
+              <p className="nv-price">
+                {p.price}
+                <small>{p.unit}</small>
+              </p>
+              <p className="nv-plan-sub">{p.sub}</p>
+              <Btn href={`/paiement?formule=${life ? 'vie' : 'premium'}`} kind={life ? 'dark' : 'main'}>
+                {p.cta}
+              </Btn>
+              <ul>
+                {p.items.map(([, t], k) => (
+                  <li key={k}>
+                    <Check size={15} weight="bold" /> <span>{t}</span>
+                  </li>
+                ))}
+              </ul>
+            </article>
+          );
+        })}
+      </div>
+      <p className="nv-small">Sans engagement · Résiliable en un clic · Réservé aux plus de 18 ans</p>
+    </section>
+  );
+}
+
+function Faq() {
+  const [open, setOpen] = useState<number | null>(0);
+  return (
+    <section id="questions" className="nv-faq" data-tone="light">
+      <div className="nv-head nv-head-left" data-in>
+        <span className="nv-kicker">Questions</span>
+        <h2>Tout ce qu’on nous demande.</h2>
+        <p>
+          Une autre question ? <a href="mailto:contact@razzia.me">contact@razzia.me</a>
+        </p>
+      </div>
+      <div className="nv-qa">
+        {QA_V2.map(([q, a], i) => (
+          <div key={q} className={`nv-q${open === i ? ' is-open' : ''}`}>
+            <h3>
+              <button type="button" aria-expanded={open === i} aria-controls={`nv-a${i}`} onClick={() => setOpen(open === i ? null : i)}>
+                <span>{q}</span>
+                <Plus size={18} weight="bold" />
+              </button>
+            </h3>
+            <div id={`nv-a${i}`} className="nv-a" role="region" aria-hidden={open !== i}>
+              <div>
+                <p>{a}</p>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Final() {
+  return (
+    <section className="nv-final" data-tone="light">
+      <img src={falaise} alt="" loading="lazy" decoding="async" />
+      <i className="nv-final-low" data-tone="dark" aria-hidden="true" />
+      <div className="nv-final-copy" data-in>
+        <h2>
+          Ce soir,
+          <br />
+          parie en sachant.
+        </h2>
+        <div className="nv-cta">
+          <Btn href={SIGNUP}>Essayer 3 jours gratuits</Btn>
+          <Btn href="#tarifs" kind="glass">
+            Voir les formules
+          </Btn>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Foot() {
+  return (
+    <footer className="nv-foot" data-tone="dark">
+      <div className="nv-foot-top">
+        <img className="nv-mark-lg" src={markBlanc} alt="Razzia" width={80} height={52} loading="lazy" />
+        <nav aria-label="Pied de page">
+          {LINKS.map(([id, label]) => (
+            <a key={id} href={`#${id}`} onClick={(e) => jump(e, id)}>
+              {label}
+            </a>
+          ))}
+          <Link href="/compte">Se connecter</Link>
+        </nav>
+      </div>
+      <div className="nv-foot-low">
+        <p>
+          <b>Razzia</b> analyse les matchs, il ne prend pas de paris. Réservé aux plus de 18 ans. Jouer comporte des risques : endettement, dépendance. Appelez le 09 74 75 13 13 (appel non
+          surtaxé).
+        </p>
+        <nav aria-label="Informations légales">
+          <Link href="/mentions-legales">Mentions légales</Link>
+          <Link href="/cgu">CGU</Link>
+          <Link href="/cgv">CGV</Link>
+          <Link href="/confidentialite">Confidentialité</Link>
+          <span>© {new Date().getFullYear()} Razzia</span>
+        </nav>
+      </div>
+    </footer>
+  );
+}
+
+export function NvSite() {
+  useReveal();
+  const top = useRef(false);
+  useEffect(() => {
+    // Arrivée avec une ancre (#tarifs…) : on y va une fois la page posée.
+    if (top.current) return;
+    top.current = true;
+    const id = location.hash.slice(1);
+    if (id) requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView());
+  }, []);
+  return (
+    <div className="nv">
+      <Nav />
+      <main>
+        <Hero />
+        <div className="nv-flow" data-tone="dark">
+          <div className="nv-mirror" aria-hidden="true" style={{ '--m-pc': `url(${falaise1100})`, '--m-tel': `url(${falaiseTel})` } as CSSProperties} />
+          <div id="fonctionnalites" className="nv-feats">
+            <div className="nv-head" data-in>
+              <span className="nv-kicker">Fonctionnalités</span>
+              <h2>Du programme au coup de sifflet final.</h2>
+            </div>
+            {FEATS.map((f) => (
+              <Feature key={f.id} f={f} />
+            ))}
+          </div>
+          <Proof />
+        </div>
+        {/* La remontée : du fond de la vallée vers le ciel de la photo, avant les formules sur fond clair. */}
+        <div className="nv-rise" aria-hidden="true">
+          <i data-tone="dark" />
+          <i data-tone="light" />
+        </div>
+        <Plans />
+        <Faq />
+        <Final />
+      </main>
+      <Foot />
+    </div>
+  );
+}
