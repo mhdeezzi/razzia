@@ -18,9 +18,15 @@
 .nv > main > :not(.nv-hero) { position: relative; z-index: 1; }
 .nv ul { list-style: none; margin: 0; padding: 0; }
 
-/* ——— Boutons repris de Wensity ——— */
+/* ——— Boutons repris de Wensity (réglages relevés sur leur site) ———
+   Au survol, le bouton ne bouge pas et ne change pas de fond : son contour s'éclaire un peu, une ombre douce apparaît
+   (bouton clair : il fonce à peine), la flèche glisse. Le léger enfoncement est réservé au clic. */
 .nv-btn {
   --h: 48px;
+  --hi: rgba(255, 255, 255, 0.22);
+  --lo: rgba(0, 0, 0, 0.35);
+  --gap: rgba(0, 0, 0, 0.75);
+  --rim: rgba(255, 255, 255, 0.1);
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -34,40 +40,54 @@
   letter-spacing: -0.01em;
   white-space: nowrap;
   cursor: pointer;
-  transition: filter 0.2s cubic-bezier(0, 0, 0.2, 1), transform 0.2s cubic-bezier(0, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0, 0, 0.2, 1), background-color 0.2s;
+  box-shadow: inset 0 1px 0 0 var(--hi), inset 0 -1px 0 0 var(--lo), 0 0 0 1px var(--gap), 0 0 0 2px var(--rim), 0 8px 20px -10px rgba(0, 0, 0, 0.8);
+  transition: filter 0.2s ease-out, transform 0.2s ease-out, box-shadow 0.2s ease-out;
 }
+/* Fin reflet en haut du bouton, comme chez eux. */
+.nv-btn::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1px; pointer-events: none; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent); }
+.nv-btn > * { position: relative; z-index: 1; }
 .nv-btn.is-small { --h: 38px; padding: 0 13px 0 16px; border-radius: 10px; font-size: 14px; gap: 7px; }
 .nv-btn:active { transform: scale(0.985); }
 .nv-btn:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 .nv-btn-ar { flex: none; transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
 .nv-btn.is-main {
+  --hi: #fff;
+  --lo: rgba(0, 0, 0, 0.16);
+  --gap: rgba(0, 0, 0, 0.55);
   color: #0a0a0a;
-  background-image: linear-gradient(#fff 0%, #fff 50%, #ebebeb 100%);
-  box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(0, 0, 0, 0.1), 0 8px 20px -10px rgba(0, 0, 0, 0.55);
+  background-image: linear-gradient(#fff 0%, #fff 50%, #e5e5e5 100%);
 }
+.nv-btn.is-dark {
+  color: #fff;
+  background-image: linear-gradient(#404040 0%, #262626 50%, #171717 100%);
+}
+.nv-btn.is-gold {
+  --hi: rgba(255, 255, 255, 0.7);
+  --lo: rgba(0, 0, 0, 0.16);
+  --gap: rgba(0, 0, 0, 0.55);
+  color: #241703;
+  background-image: linear-gradient(#f8e7bd 0%, #ecd08f 55%, #d9b267 100%);
+}
+/* Bouton secondaire (verre sur la photo) : fond fixe, seul le contour s'éclaire au survol. */
 .nv-btn.is-glass {
   color: #f5f5f6;
   background-color: rgba(255, 255, 255, 0.08);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
   backdrop-filter: blur(14px) saturate(140%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 -1px 0 rgba(0, 0, 0, 0.2), 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
-.nv-btn.is-dark {
-  color: #fff;
-  background-image: linear-gradient(#34343a 0%, #1c1c20 50%, #0d0d10 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 20px -10px rgba(0, 0, 0, 0.6);
-}
-.nv-btn.is-gold {
-  color: #241703;
-  background-image: linear-gradient(#f8e7bd 0%, #ecd08f 55%, #d9b267 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 8px 20px -10px rgba(0, 0, 0, 0.6);
-}
+.nv-btn.is-glass::after { content: none; }
+.nv-btn.is-glass:active { box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.1); }
 @media (hover: hover) and (pointer: fine) {
-  .nv-btn:hover .nv-btn-ar { transform: translateX(3px); }
-  .nv-btn.is-main:hover { filter: brightness(0.95); }
-  .nv-btn.is-dark:hover { filter: brightness(1.2); }
-  .nv-btn.is-gold:hover { filter: brightness(1.06); }
-  .nv-btn.is-glass:hover { background-color: rgba(255, 255, 255, 0.15); }
+  .nv-btn:hover .nv-btn-ar { transform: translateX(4px); }
+  .nv-btn.is-main:hover { filter: brightness(0.96); }
+  .nv-btn.is-dark:hover { filter: brightness(1.12); }
+  .nv-btn.is-gold:hover { filter: brightness(1.04); }
+  .nv-btn.is-glass:hover { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -1px 0 rgba(0, 0, 0, 0.2), 0 0 0 1px rgba(255, 255, 255, 0.16), 0 2px 8px -2px rgba(0, 0, 0, 0.4); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nv-btn:active { transform: none; }
+  .nv-btn-ar { transition: none; }
 }
 
 /* ——— Menu : transparent, noir sur fond clair, blanc sur fond sombre ——— */
