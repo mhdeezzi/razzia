@@ -8,8 +8,9 @@ import { Link } from './ui.tsx';
 import { loadRecord } from './record.tsx';
 import { PLANS, Phone, QA_V2, SIGNUP } from './landinghome.tsx';
 import './nvsite.css';
-import falaise from './assets/nv/falaise.webp';
-import falaise1100 from './assets/nv/falaise-1100.webp';
+import falaise from './assets/nv/falaise-2560.webp';
+import falaise4k from './assets/nv/falaise-3840.webp';
+import falaise1280 from './assets/nv/falaise-1280.webp';
 import falaiseTel from './assets/nv/falaise-tel.webp';
 import markBlanc from './assets/nv/razzia-mark-blanc.webp';
 import progFoot from './assets/lp/prog-foot.webp';
@@ -146,7 +147,7 @@ function Hero() {
     <header id="haut" className="nv-hero" data-tone="light">
       <picture className="nv-photo">
         <source media="(max-width: 700px)" srcSet={falaiseTel} />
-        <img src={falaise} srcSet={`${falaise1100} 1100w, ${falaise} 2000w`} sizes="100vw" alt="Un homme au bord d’une falaise, face à une vallée de montagnes dans la brume." {...{ fetchpriority: "high" }} decoding="async" />
+        <img src={falaise} srcSet={`${falaise1280} 1280w, ${falaise} 2560w, ${falaise4k} 3840w`} sizes="100vw" alt="Un homme au bord d’une falaise, face à une vallée de montagnes dans la brume." {...{ fetchpriority: "high" }} decoding="async" />
       </picture>
       {/* Sous la ligne des crêtes, le fond devient sombre : le menu passe en blanc. */}
       <i className="nv-hero-low" data-tone="dark" aria-hidden="true" />
@@ -399,7 +400,7 @@ function Faq() {
 function Final() {
   return (
     <section className="nv-final" data-tone="light">
-      <img src={falaise} alt="" loading="lazy" decoding="async" />
+      <img src={falaise} srcSet={`${falaise1280} 1280w, ${falaise} 2560w, ${falaise4k} 3840w`} sizes="100vw" alt="" loading="lazy" decoding="async" />
       <i className="nv-final-low" data-tone="dark" aria-hidden="true" />
       <div className="nv-final-copy" data-in>
         <h2>
@@ -465,7 +466,7 @@ export function NvSite() {
       <main>
         <Hero />
         <div className="nv-flow" data-tone="dark">
-          <div className="nv-mirror" aria-hidden="true" style={{ '--m-pc': `url(${falaise1100})`, '--m-tel': `url(${falaiseTel})` } as CSSProperties} />
+          <div className="nv-mirror" aria-hidden="true" style={{ '--m-pc': `url(${falaise1280})`, '--m-tel': `url(${falaiseTel})` } as CSSProperties} />
           <div id="fonctionnalites" className="nv-feats">
             <div className="nv-head" data-in>
               <span className="nv-kicker">Fonctionnalités</span>
