@@ -85,6 +85,9 @@ export function useNowPath(): string {
   return p;
 }
 
+/** Longueur du mot le plus long d'un nom (en-tête de fiche) : la taille du texte s'y règle pour ne jamais couper un mot. */
+export const longestWord = (name: string) => Math.max(4, ...String(name).split(/[\s-]+/).map((w) => [...w].length));
+
 export function Link({ href, className, children, replace, back, style, ...aria }: {
   href: string;
   className?: string;

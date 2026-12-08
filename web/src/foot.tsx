@@ -3,7 +3,7 @@
 // pronostic mis en avant, un combiné rattaché, Razzia assuré (vert), risqué (orange), pile ou face (rouge).
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ArrowLeft, CaretRight, Check, Coins, ListBullets, ShieldCheck, SoccerBall, SquaresFour, WarningCircle } from '@phosphor-icons/react';
-import { Callout, Empty, FicheMarble, glow, Link, PageHero, Ring, Segmented, SimProgress, TeamMark, useEntryState } from './ui.tsx';
+import { Callout, Empty, FicheMarble, glow, Link, PageHero, Ring, Segmented, SimProgress, TeamMark, useEntryState, longestWord } from './ui.tsx';
 import { marbleVars, PickTabs } from './results.tsx';
 import { footCategories } from './footpicks.ts';
 import { SideColors } from './flags.ts';
@@ -605,7 +605,7 @@ function FootHero({ id, r }: { id: string; r?: FootResult }) {
       <div className={`hero-team ${k}${lost ? ' t-lost' : ''}`}>
         <Crest t={t} size="xl" />
         <div>
-          <p className="hero-name">{t.name}</p>
+          <p className="hero-name" style={{ '--w': longestWord(t.name) } as CSSProperties}>{t.name}</p>
           <p className="hero-rec">{k === 'home' ? 'Domicile' : 'Extérieur'}</p>
         </div>
       </div>

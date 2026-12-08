@@ -11,7 +11,7 @@ import './live.css';
 import { pct0 } from './data.ts';
 import { isLiveId, useLiveList, useLiveMatch } from './livereal.ts';
 import { advAt, clock, demoOf, DEMOS, type Demo, type Ev, type Frame, type Gauge, type P3, type PickState, type Side, type Sport } from './livedemo.ts';
-import { CountUp, Empty, glow, Link, Segmented, TeamMark, useEntryState } from './ui.tsx';
+import { CountUp, Empty, glow, Link, Segmented, TeamMark, useEntryState, longestWord } from './ui.tsx';
 import { WarpBg } from './shaders.tsx';
 import { Avatar } from './tennis.tsx';
 import { smoothPath } from './typical.tsx';
@@ -506,7 +506,7 @@ function Hero({ m, f, fx }: { m: Demo; f: Frame; fx?: Fx }) {
           <Mark s={side} size="xl" />
         </span>
         <div>
-          <p className="hero-name">{side.name}</p>
+          <p className="hero-name" style={{ '--w': longestWord(side.name) } as CSSProperties}>{side.name}</p>
           <p className="hero-rec">
             {f.tennis ? (
               f.tennis.server === s && !f.ended ? (
