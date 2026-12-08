@@ -6,6 +6,7 @@ import { ArrowRight, Basketball, Check, CheckCircle, List as MenuIcon, Plus, Soc
 import '@fontsource-variable/inter-tight';
 import { Link } from './ui.tsx';
 import { loadRecord } from './record.tsx';
+import { WarpBg } from './shaders.tsx';
 import { PLANS, Phone, QA_V2, SIGNUP } from './landinghome.tsx';
 import './nvsite.css';
 import falaise from './assets/nv/falaise-2560.webp';
@@ -31,7 +32,7 @@ function jump(e: MouseEvent, id: string) {
 }
 
 /** Boutons repris de Wensity : blanc bombé à double contour, ou verre discret ; la flèche glisse au survol. */
-function Btn({ href, children, kind = 'main', small }: { href: string; children: ReactNode; kind?: 'main' | 'glass' | 'dark' | 'line'; small?: boolean }) {
+function Btn({ href, children, kind = 'main', small }: { href: string; children: ReactNode; kind?: 'main' | 'glass' | 'dark' | 'gold'; small?: boolean }) {
   const cls = `nv-btn is-${kind}${small ? ' is-small' : ''}`;
   const inner = (
     <>
@@ -326,6 +327,9 @@ function Proof() {
   );
 }
 
+const MARBRE_VALLEE = ['#06151a', '#1b454b', '#0a1e23', '#5f8f90', '#10292e', '#b9cfca', '#0c2227'];
+const MARBRE_FALAISE = ['#150d08', '#6e4426', '#24160d', '#c89558', '#3a2414', '#f1d9a6', '#1d120b'];
+
 function Plans() {
   return (
     <section id="tarifs" className="nv-plans" data-tone="light">
@@ -339,14 +343,17 @@ function Plans() {
           const life = p.id === 'life';
           return (
             <article key={p.id} className={`nv-plan ${life ? 'is-life' : 'is-premium'}`} data-in>
+              {/* Marbre aux couleurs de la photo : vallée bleu nuit pour Premium, falaise dorée pour Lifetime. */}
+              <WarpBg c1="#000000" palette={life ? MARBRE_FALAISE : MARBRE_VALLEE} />
+              <i className="nv-plan-veil" aria-hidden="true" />
               {p.tag && <span className="nv-plan-tag">{p.tag}</span>}
               <h3>{p.name}</h3>
               <p className="nv-price">
-                {p.price}
+                <span>{p.price}</span>
                 <small>{p.unit}</small>
               </p>
               <p className="nv-plan-sub">{p.sub}</p>
-              <Btn href={`/paiement?formule=${life ? 'vie' : 'premium'}`} kind={life ? 'dark' : 'main'}>
+              <Btn href={`/paiement?formule=${life ? 'vie' : 'premium'}`} kind={life ? 'gold' : 'main'}>
                 {p.cta}
               </Btn>
               <ul>
@@ -461,6 +468,21 @@ export function NvSite() {
   }, []);
   return (
     <div className="nv">
+      {/* Bords arrondis des titres : léger flou puis seuil sur la transparence (police de l'exemple, un peu plus ronde). */}
+      <svg className="nv-defs" width="0" height="0" aria-hidden="true">
+        <filter id="nv-round" x="-5%" y="-10%" width="110%" height="120%">
+          <feGaussianBlur stdDeviation="1.1" />
+          <feComponentTransfer>
+            <feFuncA type="linear" slope="9" intercept="-4" />
+          </feComponentTransfer>
+        </filter>
+        <filter id="nv-round-l" x="-5%" y="-10%" width="110%" height="120%">
+          <feGaussianBlur stdDeviation="1.6" />
+          <feComponentTransfer>
+            <feFuncA type="linear" slope="9" intercept="-4" />
+          </feComponentTransfer>
+        </filter>
+      </svg>
       <Nav />
       <main>
         <Hero />

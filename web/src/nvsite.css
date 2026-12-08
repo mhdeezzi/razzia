@@ -14,6 +14,11 @@
 }
 .nv > main { max-width: none; margin: 0; padding: 0; }
 .nv h1, .nv h2, .nv h3 { font-family: var(--nv-sans); font-weight: 500; }
+/* Titres : un peu plus épais, bords arrondis (filtre SVG #nv-round). */
+.nv h1, .nv h2 { font-weight: 550; filter: url(#nv-round); }
+.nv-final h2, .nv-price span { filter: url(#nv-round-l); }
+.nv-price span { display: inline-block; }
+.nv-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 .nv ul { list-style: none; margin: 0; padding: 0; }
 
 /* ——— Boutons repris de Wensity ——— */
@@ -41,24 +46,30 @@
 .nv-btn.is-main {
   color: #0a0a0a;
   background-image: linear-gradient(#fff 0%, #fff 50%, #ebebeb 100%);
-  box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(0, 0, 0, 0.16), 0 0 0 1px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(255, 255, 255, 0.1), 0 8px 20px -10px rgba(0, 0, 0, 0.8);
+  box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(0, 0, 0, 0.1), 0 8px 20px -10px rgba(0, 0, 0, 0.55);
 }
 .nv-btn.is-glass {
   color: #f5f5f6;
   background-color: rgba(255, 255, 255, 0.08);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
   backdrop-filter: blur(14px) saturate(140%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 -1px 0 rgba(0, 0, 0, 0.2), 0 0 0 1px rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 .nv-btn.is-dark {
   color: #fff;
   background-image: linear-gradient(#34343a 0%, #1c1c20 50%, #0d0d10 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -1px 0 rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(0, 0, 0, 0.8), 0 8px 20px -10px rgba(0, 0, 0, 0.6);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 20px -10px rgba(0, 0, 0, 0.6);
+}
+.nv-btn.is-gold {
+  color: #241703;
+  background-image: linear-gradient(#f8e7bd 0%, #ecd08f 55%, #d9b267 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 8px 20px -10px rgba(0, 0, 0, 0.6);
 }
 @media (hover: hover) and (pointer: fine) {
   .nv-btn:hover .nv-btn-ar { transform: translateX(3px); }
   .nv-btn.is-main:hover { filter: brightness(0.95); }
   .nv-btn.is-dark:hover { filter: brightness(1.2); }
+  .nv-btn.is-gold:hover { filter: brightness(1.06); }
   .nv-btn.is-glass:hover { background-color: rgba(255, 255, 255, 0.15); }
 }
 
@@ -108,8 +119,7 @@
 
 /* ——— Haut de page : la photo plein écran, slogan en bas à gauche ——— */
 .nv-hero { position: relative; height: 100svh; min-height: 620px; overflow: hidden; background: #b8c7c4; }
-.nv-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 80%; animation: nv-zoom 2.6s var(--nv-ease) both; }
-@keyframes nv-zoom { from { transform: scale(1.06); } }
+.nv-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 80%; }
 .nv-hero::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(60% 40% at 0% 100%, rgba(8, 24, 28, 0.35) 0%, rgba(8, 24, 28, 0) 70%); }
 .nv-hero-low { position: absolute; left: 0; right: 0; top: 64%; bottom: 0; }
 .nv-hero-copy { position: absolute; z-index: 1; left: clamp(20px, 4vw, 56px); right: clamp(20px, 4vw, 56px); bottom: clamp(28px, 6vh, 56px); max-width: 560px; }
@@ -242,21 +252,24 @@
 .nv-plans .nv-head p, .nv-faq .nv-head p { color: rgba(16, 23, 25, 0.68); }
 .nv-faq .nv-head a { color: var(--nv-ink); text-decoration: underline; text-underline-offset: 3px; }
 .nv-plan-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; max-width: 940px; margin: 0 auto; }
-.nv-plan { position: relative; display: grid; align-content: start; gap: 6px; padding: 30px 28px 30px; border-radius: 28px; }
-.nv-plan.is-premium { color: #fff; background: linear-gradient(160deg, #1d3c42 0%, #10272c 55%, #0b1b20 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 40px 80px -40px rgba(11, 27, 32, 0.7); }
-.nv-plan.is-life { color: #1d1608; background: linear-gradient(160deg, #f7f1e3 0%, #ecdfc4 58%, #dfcba2 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 0 0 1px rgba(120, 90, 30, 0.16), 0 40px 80px -40px rgba(90, 61, 12, 0.45); }
+.nv-plan { position: relative; isolation: isolate; overflow: hidden; display: grid; align-content: start; gap: 6px; padding: 30px 28px 30px; border-radius: 28px; color: #fff; background: #0b1b20; -webkit-clip-path: inset(0 round 28px); clip-path: inset(0 round 28px); }
+.nv-plan.is-premium { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 40px 80px -40px rgba(11, 27, 32, 0.7); }
+.nv-plan.is-life { background: #1a110b; box-shadow: inset 0 1px 0 rgba(255, 230, 180, 0.25), 0 40px 80px -40px rgba(60, 36, 12, 0.6); }
+/* Voile : le marbre reste visible, le texte reste lisible (plus sombre en haut à gauche, là où sont le prix et le bouton). */
+.nv-plan-veil { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(160deg, rgba(4, 12, 14, 0.62) 0%, rgba(4, 12, 14, 0.38) 45%, rgba(4, 12, 14, 0.55) 100%); }
+.nv-plan.is-life .nv-plan-veil { background: linear-gradient(160deg, rgba(14, 8, 4, 0.6) 0%, rgba(14, 8, 4, 0.34) 45%, rgba(14, 8, 4, 0.55) 100%); }
 .nv-plan h3 { font-size: 20px; letter-spacing: -0.02em; }
 .nv-price { margin: 8px 0 2px; font: 500 64px/1 var(--nv-sans); letter-spacing: -0.05em; }
 .nv-price small { margin-left: 6px; font-size: 18px; letter-spacing: -0.01em; opacity: 0.7; }
 .nv-plan-sub { margin-bottom: 18px; font: 400 14.5px/1.45 var(--nv-sans); opacity: 0.72; }
 .nv-plan .nv-btn { width: 100%; margin-bottom: 14px; }
 .nv-plan li { display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid rgba(255, 255, 255, 0.09); font: 400 14.5px/1.45 var(--nv-sans); }
-.nv-plan.is-life li { border-top-color: rgba(29, 22, 8, 0.1); }
+.nv-plan li { border-top-color: rgba(255, 255, 255, 0.12); }
 .nv-plan li svg { flex: none; margin-top: 3px; color: #5fd49f; }
-.nv-plan.is-life li svg { color: #8a6414; }
+.nv-plan.is-life li svg { color: #f0cf86; }
 .nv-plan li b { font-weight: 600; }
 .nv-plan-tag { position: absolute; top: 28px; right: 24px; padding: 5px 10px; border-radius: 99px; font: 600 12px var(--nv-sans); color: #7fe0b4; background: rgba(47, 181, 124, 0.16); }
-.nv-plan.is-life .nv-plan-tag { color: #f2c94c; background: #1d1608; }
+.nv-plan.is-life .nv-plan-tag { color: #2a1b06; background: #f0d394; }
 .nv-small { margin-top: 28px; text-align: center; font: 400 14px var(--nv-sans); color: rgba(16, 23, 25, 0.6); }
 
 /* ——— Questions ——— */
@@ -348,6 +361,6 @@
   .nv-final { height: 70svh; }
   }
 @media (prefers-reduced-motion: reduce) {
-  .nv-photo img, .nv-line, .nv-menu { animation: none; }
+  .nv-line, .nv-menu { animation: none; }
   .nv [data-in], .nv-note, .nv-chip-bar i, .nv-a { transition: none; }
 }
