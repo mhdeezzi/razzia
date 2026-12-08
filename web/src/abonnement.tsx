@@ -252,7 +252,7 @@ export function Paywall() {
             {back ? 'Reprendre Premium' : 'Essayer 3 jours gratuits'}
           </Link>
           <Link href="/paiement?formule=vie" className="btn glass btn-lg">
-            Accès à vie · 149 €
+            Accès à vie · 89 €
           </Link>
         </div>
         <Link href="/accueil/tarifs" className="paywall-more">

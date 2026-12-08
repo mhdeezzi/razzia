@@ -62,7 +62,7 @@ export const LEGAL: Record<string, { title: string; body: ReactNode }> = {
       <>
         <h2>Formules</h2>
         <p>
-          Razzia propose trois formules : Gratuit (un match par sport et par jour), Premium (14,99 € par mois, sans engagement) et À vie (149 €, payés une seule fois, sans
+          Razzia propose deux formules : Premium (14,99 € par mois, sans engagement) et À vie (89 €, payés une seule fois, sans
           abonnement). Les prix affichés sont en euros, toutes taxes comprises.
         </p>
         <h2>Essai gratuit</h2>
