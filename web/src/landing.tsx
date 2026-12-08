@@ -510,9 +510,9 @@ function Final() {
   );
 }
 
-function PageHead({ eyebrow, title, lede }: { eyebrow: string; title: ReactNode; lede?: string }) {
+function PageHead({ eyebrow, title, lede, center }: { eyebrow: string; title: ReactNode; lede?: string; center?: boolean }) {
   return (
-    <header className="lp-page-head">
+    <header className={`lp-page-head${center ? ' center' : ''}`}>
       <span className="lp-in" style={{ '--d': 0 } as CSSProperties}>
         <Eyebrow>{eyebrow}</Eyebrow>
       </span>
@@ -630,7 +630,7 @@ export function Landing({ path }: { path: string }) {
       )}
       {page === 'pricing' && (
         <>
-          <PageHead eyebrow="Formules" title={<>Premium<br />ou à vie.</>} lede="Premium et l’accès à vie ouvrent tous les matchs et tous les paris, la simulation en direct comprise dès sa sortie. Premium commence par 3 jours d’essai gratuit." />
+          <PageHead center eyebrow="Formules" title={<>Premium<br />ou à vie.</>} lede="Premium et l’accès à vie ouvrent tous les matchs et tous les paris, la simulation en direct comprise dès sa sortie. Premium commence par 3 jours d’essai gratuit." />
           <section className="lp-sec lp-sec-tight">
             <PlansV3 />
           </section>
