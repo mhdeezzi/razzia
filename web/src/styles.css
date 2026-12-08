@@ -711,8 +711,6 @@ a.row:hover .mark { transform: scale(1.06); }
 .flow-kpi { display: grid; gap: 6px; padding: 14px 16px; border-radius: 16px; background: #000; box-shadow: inset 0 0 0 1px var(--surface-rim); }
 .flow-kpi span { display: inline-flex; align-items: center; gap: 8px; font: 600 10.5px var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
 .flow-kpi b { font-size: 26px; font-weight: 600; letter-spacing: -0.04em; color: #fff; }
-.flow-kpi.away b { color: #7fb0ff; }
-.flow-kpi.home b { color: #ff8a8d; }
 .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
 .sw-home { background: var(--rose); }
 .sw-away { background: var(--blue); }
@@ -1685,8 +1683,8 @@ main > .page { animation: page-in 0.2s cubic-bezier(0.23, 1, 0.32, 1) both; }
 /* Le reste de la fiche (match typique, cartes et profil de tir, confrontations) : bleu = extérieur, rouge = domicile
    deviennent les couleurs des deux camps. */
 .team-marble { --blue: var(--team-a); --rose: var(--team-h); --rose-soft: color-mix(in srgb, var(--team-h) 16%, transparent); }
-.team-marble .flow-side.top, .team-marble .flow-kpi.home b { color: var(--team-h); color: color-mix(in srgb, var(--team-h) 70%, #fff); }
-.team-marble .flow-side.bot, .team-marble .flow-kpi.away b { color: var(--team-a); color: color-mix(in srgb, var(--team-a) 70%, #fff); }
+.team-marble .flow-side.top { color: var(--team-h); color: color-mix(in srgb, var(--team-h) 70%, #fff); }
+.team-marble .flow-side.bot { color: var(--team-a); color: color-mix(in srgb, var(--team-a) 70%, #fff); }
 .team-marble .flow-chart { background: radial-gradient(70% 60% at 50% 0%, color-mix(in srgb, var(--team-h) 9%, transparent), transparent 70%), radial-gradient(70% 60% at 50% 100%, color-mix(in srgb, var(--team-a) 9%, transparent), transparent 70%), #000; }
 .team-marble .t-res.w { color: var(--team-h); background: rgba(255, 255, 255, 0.06); color: color-mix(in srgb, var(--team-h) 70%, #fff); background: color-mix(in srgb, var(--team-h) 16%, transparent); }
 .team-marble .t-res.l { color: var(--team-a); background: rgba(255, 255, 255, 0.06); color: color-mix(in srgb, var(--team-a) 70%, #fff); background: color-mix(in srgb, var(--team-a) 16%, transparent); }
@@ -1789,8 +1787,6 @@ main > .page { animation: page-in 0.2s cubic-bezier(0.23, 1, 0.32, 1) both; }
 .f-fg-side.a { justify-content: flex-end; text-align: right; }
 .f-fg-side > div, .f-fg-mid { display: grid; gap: 2px; min-width: 0; }
 .f-fg-side b { font-size: 30px; letter-spacing: -0.04em; line-height: 1; }
-.f-fg-side.h b { color: var(--team-h); }
-.f-fg-side.a b { color: var(--team-a); }
 .f-fg-side span, .f-fg-mid span { color: var(--text-3); font-size: 12.5px; }
 .f-fg-mid { text-align: center; }
 .f-fg-mid b { font-size: 18px; color: var(--text-2); }
@@ -2016,3 +2012,6 @@ html.io :is(.section, .verdict, .lv-box):not([data-seen]), html.io :is(.section,
 /* Barre simple des visiteurs et des comptes sans abonnement : logo vert à gauche, un lien à droite. */
 .topbar-guest .top-link { width: auto; padding: 0 16px 0 13px; }
 .account-grid.acct-sub { grid-template-columns: minmax(0, 1fr); margin-bottom: 14px; }
+
+/* Fiches : les chiffres restent blancs ; la couleur (bleu domicile, rouge extérieur) est pour les lignes. */
+.f-fg-side b, .flow-kpi b { color: #fff; }
