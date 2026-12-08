@@ -705,10 +705,6 @@ export function NvSite() {
         {/* Sans fond : sous son haut se voit le prolongement de la photo, qui se fond dans le bleu nuit de la page. */}
         <div className="nv-flow" data-tone="flow">
           <div id="fonctionnalites" className="nv-feats">
-            <div className="nv-head" data-in>
-              <span className="nv-kicker">Fonctionnalités</span>
-              <h2>Du programme au coup de sifflet final.</h2>
-            </div>
             {FEATS.map((f) => (
               <Feature key={f.id} f={f} />
             ))}
