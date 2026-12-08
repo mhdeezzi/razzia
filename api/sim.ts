@@ -64,7 +64,10 @@ async function refreshBilan(workflow: string, at: string | undefined, gapMin = 1
     const r = await gh(`/actions/workflows/${workflow}/runs?per_page=3`);
     if (!r.ok) return false;
     const runs: any[] = (await r.json()).workflow_runs ?? [];
-    if (runs.some((w) => w.status !== 'completed' || Date.now() - Date.parse(w.created_at) < gapMin * 60_000)) return false;
+    // Un calcul « en cours » depuis plus d'une heure est un fantôme de GitHub (resté en file pour toujours, impossible à
+    // annuler) : il ne bloque plus les relances (le bilan NBA est resté figé une nuit derrière l'un d'eux).
+    const live = (w: any) => w.status !== 'completed' && Date.now() - Date.parse(w.created_at) < 60 * 60_000;
+    if (runs.some((w) => live(w) || Date.now() - Date.parse(w.created_at) < gapMin * 60_000)) return false;
     return (await gh(`/actions/workflows/${workflow}/dispatches`, { method: 'POST', body: JSON.stringify({ ref: 'main' }) })).ok;
   } catch {
     return false; /* GitHub injoignable : le bilan reste tel quel */
