@@ -51,7 +51,7 @@ async function stripe(path: string, body?: Record<string, unknown>, method = bod
 /** Table abonnements (une ligne par compte), écrite seulement ici avec la clé de service. */
 async function row(uid: string): Promise<any | undefined> {
   const r = await fetch(`${SB}/rest/v1/abonnements?user_id=eq.${uid}&select=*`, { headers: SB_HEAD });
-  if (!r.ok) throw Object.assign(new Error(`Supabase ${r.status}`), { shown: `Base de données : ${r.status === 401 ? 'clé SUPABASE_SERVICE_ROLE_KEY refusée' : r.status === 404 ? 'table abonnements absente' : `erreur ${r.status}`}.` });
+  if (!r.ok) throw Object.assign(new Error(`Supabase ${r.status}`), { shown: `Base de données : ${r.status === 401 ? 'clé SUPABASE_SERVICE_ROLE_KEY refusée' : r.status === 403 ? 'droits manquants sur la table abonnements (grant … to service_role)' : r.status === 404 ? 'table abonnements absente' : `erreur ${r.status}`}.` });
   return (await r.json())[0];
 }
 async function save(uid: string, patch: Record<string, unknown>): Promise<void> {
