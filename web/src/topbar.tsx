@@ -1,7 +1,7 @@
 // Barre du haut : îlot de verre fumé qui flotte en haut de page, logo razzia (vectoriel), sports et Live dans une
 // pilule où le verre clair glisse vers l'onglet choisi, Suivi puis Compte tout à droite.
 import { useRef } from 'react';
-import { Basketball, Broadcast, ListChecks, SoccerBall, TennisBall, UserCircle } from '@phosphor-icons/react';
+import { ArrowLeft, Basketball, Broadcast, ListChecks, SoccerBall, TennisBall, UserCircle } from '@phosphor-icons/react';
 import { useSlip } from './suivi.ts';
 import { useUnseen } from './suivipage.tsx';
 import { LIVE, Link, useNowPath, useSlider } from './ui.tsx';
@@ -64,6 +64,35 @@ export function TopBar() {
               <span className="lbl">{l.label}</span>
             </Link>
           ))}
+        </div>
+      </div>
+    </header>
+  );
+}
+
+/** Barre des visiteurs et des comptes sans abonnement (compte, paiement, formules) : le logo vert, qui ramène à la page
+ * d'accueil, et un seul lien à droite. Ni sports, ni Suivi : ils mèneraient à des pages réservées aux abonnés. */
+export function GuestBar({ signedIn }: { signedIn: boolean }) {
+  const path = useNowPath();
+  const home = signedIn ? '/accueil' : '/';
+  return (
+    <header className="topbar topbar-guest">
+      <div className="topbar-in">
+        <Link href={home} className="brand" aria-label="Razzia, accueil">
+          <Logo size={30} />
+        </Link>
+        <div className="top-right">
+          {path === '/compte' ? (
+            <Link href={home} className="top-link glass">
+              <ArrowLeft size={17} />
+              <span>Accueil</span>
+            </Link>
+          ) : (
+            <Link href="/compte" className="top-link glass">
+              <UserCircle size={19} />
+              <span>{signedIn ? 'Mon compte' : 'Se connecter'}</span>
+            </Link>
+          )}
         </div>
       </div>
     </header>

@@ -1,7 +1,7 @@
 // Page d'accueil v2 : visuels des campagnes (fonds photo, iPhone avec de vrais écrans du site), trois sports, simulation
 // en direct à venir, formules Premium (3 jours d'essai) / À vie.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
-import { ArrowRight, Broadcast, Check, Lightning, Minus } from '@phosphor-icons/react';
+import { ArrowRight, Broadcast, Check, Minus } from '@phosphor-icons/react';
 import { Link } from './ui.tsx';
 import { loadRecord } from './record.tsx';
 import { WarpBg } from './shaders.tsx';
@@ -264,26 +264,8 @@ export function ScrollStory() {
   );
 }
 
-/** Scénario de la carte « En direct » : minute, score, chances (Villarreal, nul, Getafe), action. */
-const LIVE: Array<{ min: string; score: string; p: [number, number, number]; ev: string }> = [
-  { min: '12’', score: '0 - 0', p: [65, 22, 13], ev: 'Coup d’envoi : le pronostic d’avant-match' },
-  { min: '38’', score: '1 - 0', p: [84, 12, 4], ev: 'But de Villarreal : la victoire se confirme' },
-  { min: '71’', score: '1 - 1', p: [41, 43, 16], ev: 'Getafe égalise : le nul passe devant' },
-  { min: '88’', score: '2 - 1', p: [91, 7, 2], ev: 'Villarreal reprend l’avantage' },
-];
-
-/** Simulation en direct (bientôt), dans le fil de la page : la probabilité qui bouge avec le score. La carte est animée
- * par le composant (et non par des animations CSS de texte, que Safari sur iPhone ne joue pas). */
+/** Simulation en direct (bientôt) : le texte seul, sans maquette (rien d'inventé tant que l'écran n'existe pas). */
 export function LiveV3() {
-  const [i, setI] = useState(0);
-  const [card, seen] = useSeen<HTMLDivElement>(0.5);
-  useEffect(() => {
-    if (!seen || still()) return;
-    const t = setInterval(() => setI((k) => (k + 1) % LIVE.length), 3200);
-    return () => clearInterval(t);
-  }, [seen]);
-  const f = LIVE[i];
-  const lead = f.p[0] >= f.p[1] && f.p[0] >= f.p[2] ? 0 : f.p[1] >= f.p[2] ? 1 : 2;
   return (
     <section className="lp-sec lh3-live">
       <div className="lh3-live-copy" data-reveal>
@@ -300,35 +282,31 @@ export function LiveV3() {
           toujours.
         </p>
       </div>
-      <div className="lh-live-card" data-reveal aria-hidden="true" ref={card}>
-        <div className="lh-live-top">
-          <span className="lh-live-dot" /> En direct · <b>{f.min}</b>
-        </div>
-        <div className="lh-live-teams">
-          <span>Villarreal</span>
-          <b className="lh-score" key={f.score}>{f.score}</b>
-          <span>Getafe</span>
-        </div>
-        <div className="lh-live-bar">
-          <i className="h" style={{ flexGrow: f.p[0] }} />
-          <i className="d" style={{ flexGrow: f.p[1] }} />
-          <i className="a" style={{ flexGrow: f.p[2] }} />
-        </div>
-        <div className="lh-live-legend">
-          {(['Villarreal', 'Nul', 'Getafe'] as const).map((n, k) => (
-            <span key={n} className={k === lead ? 'is-lead' : undefined}>
-              {n} <b>{f.p[k]} %</b>
-            </span>
-          ))}
-        </div>
-        <div className="lh-live-feed">
-          <span key={i}>
-            <Lightning size={13} weight="fill" /> {f.ev}
-          </span>
-          <small>25 000 simulations relancées après chaque action</small>
-        </div>
-      </div>
     </section>
+  );
+}
+
+/** Aperçus du vrai site : des captures d'écran du dashboard dans l'iPhone, rien de recomposé à part. */
+const SCREENS: Array<{ src: string; t: string; d: string; color?: 'noir' | 'bleu' | 'argent' | 'graphite' }> = [
+  { src: progNba, t: 'Le programme du soir', d: 'Foot, NBA et tennis : chaque match avec sa cote et le favori de Razzia.' },
+  { src: vilTop, t: 'La fiche du match', d: 'Le score le plus probable et le déroulé, sur 25 000 matchs simulés.', color: 'bleu' },
+  { src: vilPick, t: 'Le pari qui passe', d: 'Chaque pari avec sa Cote Razzia, à côté de la cote du bookmaker.' },
+  { src: suivi, t: 'Ton suivi', d: 'Simples et combinés, chaque sélection cochée toute seule.', color: 'graphite' },
+];
+
+export function ScreensV3() {
+  return (
+    <div className="lh-screens">
+      {SCREENS.map((x, i) => (
+        <figure key={x.t} data-reveal style={{ '--d': i } as CSSProperties}>
+          <Phone src={x.src} color={x.color} lazy />
+          <figcaption>
+            <b>{x.t}</b>
+            <span>{x.d}</span>
+          </figcaption>
+        </figure>
+      ))}
+    </div>
   );
 }
 
