@@ -32,26 +32,48 @@ export async function token(): Promise<string | undefined> {
   return (await supabase?.auth.getSession())?.data.session?.access_token;
 }
 
+// Une seule lecture partagée par toute l'appli (verrou des pages, Compte, paiement) : un paiement ou une résiliation
+// met tout le monde à jour d'un coup.
+let shared: { uid: string | null; row: Abonnement | null | undefined } = { uid: null, row: undefined };
+const listeners = new Set<() => void>();
+async function fetchRow(uid: string | null): Promise<Abonnement | null> {
+  if (!supabase || !uid) return null;
+  const { data } = await supabase.from('abonnements').select('*').eq('user_id', uid).maybeSingle();
+  return (data as Abonnement | null) ?? null;
+}
+async function refresh(uid: string | null): Promise<Abonnement | null> {
+  const row = await fetchRow(uid);
+  shared = { uid, row };
+  listeners.forEach((f) => f());
+  return row;
+}
+
 export function usePlan() {
   const { user, ready } = useAuth();
-  const [row, setRow] = useState<Abonnement | null>();
-  const load = useCallback(async () => {
-    if (!supabase || !user) return setRow(null);
-    const { data } = await supabase.from('abonnements').select('*').eq('user_id', user.id).maybeSingle();
-    setRow((data as Abonnement | null) ?? null);
-    return data as Abonnement | null;
-  }, [user]);
+  const uid = user?.id ?? null;
+  const [, tick] = useState(0);
   useEffect(() => {
-    if (ready) void load();
-  }, [ready, load]);
+    const f = () => tick((n) => n + 1);
+    listeners.add(f);
+    return () => void listeners.delete(f);
+  }, []);
+  useEffect(() => {
+    if (ready && (shared.uid !== uid || shared.row === undefined)) {
+      shared = { uid, row: undefined };
+      void refresh(uid);
+    }
+  }, [ready, uid]);
+  const reload = useCallback(() => refresh(uid), [uid]);
+  const row = shared.uid === uid ? shared.row : undefined;
   const formule = formuleOf(row);
-  return { ready: ready && row !== undefined, row, formule, premium: formule !== 'gratuit', reload: load };
+  return { ready: ready && row !== undefined, row, formule, premium: formule !== 'gratuit', reload };
 }
 
 /** Appel à /api/stripe avec la session du compte. */
-export async function stripeApi(formule: 'premium' | 'vie' | 'portail'): Promise<any> {
+export type StripeAction = 'premium' | 'vie' | 'gestion' | 'annuler' | 'reprendre' | 'carte' | 'carte-ok';
+export async function stripeApi(formule: StripeAction, extra?: Record<string, string>): Promise<any> {
   const t = await token();
-  const r = await fetch('/api/stripe', { method: 'POST', headers: { 'content-type': 'application/json', ...(t ? { Authorization: `Bearer ${t}` } : {}) }, body: JSON.stringify({ formule }) });
+  const r = await fetch('/api/stripe', { method: 'POST', headers: { 'content-type': 'application/json', ...(t ? { Authorization: `Bearer ${t}` } : {}) }, body: JSON.stringify({ formule, ...extra }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error ?? 'Paiement indisponible pour le moment.');
   return j;

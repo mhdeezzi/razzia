@@ -257,7 +257,7 @@ function LpNav({ page }: { page: LpPage }) {
   }, [open]);
   return (
     <nav className="lp-nav">
-      <Link href="/accueil" aria-label="Razzia, accueil">
+      <Link href="/" aria-label="Razzia, accueil">
         <Logo />
       </Link>
       <div className="lp-links">
@@ -273,7 +273,7 @@ function LpNav({ page }: { page: LpPage }) {
         </Link>
         <Link className="btn btn-primary" href={SIGNUP}>
           <span>
-            Commencer<span className="lp-cta-long"> gratuitement</span>
+            Essayer<span className="lp-cta-long"> 3 jours gratuits</span>
           </span>
         </Link>
         <button type="button" className="btn glass lp-burger" aria-label={open ? 'Fermer le menu' : 'Ouvrir le menu'} aria-expanded={open} aria-controls="lp-menu" onClick={() => setOpen((o) => !o)}>
@@ -649,7 +649,7 @@ export function Landing({ path }: { path: string }) {
             <div className="lp-sec-head center" data-reveal>
               <Eyebrow>Formules</Eyebrow>
               <h2>Choisis ta formule.</h2>
-              <p className="lp-lede center">Commence gratuitement. Passe Premium quand tu veux tout voir, ou prends l’accès à vie.</p>
+              <p className="lp-lede center">Essaie Premium 3 jours gratuitement, sans engagement. Ou prends l’accès à vie, en un seul paiement.</p>
             </div>
             <PlansV3 />
           </section>
@@ -714,7 +714,7 @@ export function Landing({ path }: { path: string }) {
       )}
       {page === 'pricing' && (
         <>
-          <PageHead eyebrow="Formules" title={<>Gratuit,<br />Premium<br />ou à vie.</>} lede="Commence gratuitement avec un match par sport et par jour. Premium et l’accès à vie débloquent tous les matchs et tous les paris, la simulation en direct comprise dès sa sortie." />
+          <PageHead eyebrow="Formules" title={<>Premium<br />ou à vie.</>} lede="Premium et l’accès à vie ouvrent tous les matchs et tous les paris, la simulation en direct comprise dès sa sortie. Premium commence par 3 jours d’essai gratuit." />
           <section className="lp-sec lp-sec-tight">
             <PlansV3 />
           </section>

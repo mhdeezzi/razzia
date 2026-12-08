@@ -17,7 +17,7 @@ const day = (d: Date) => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 
 
 // Stripe.js chargé une seule fois, depuis Stripe (obligatoire pour la sécurité des cartes).
 let stripeJs: Promise<any> | undefined;
-function loadStripe(): Promise<any> {
+export function loadStripe(): Promise<any> {
   stripeJs ??= new Promise((ok, ko) => {
     if ((window as any).Stripe) return ok((window as any).Stripe(PK, { locale: 'fr' }));
     const s = document.createElement('script');
@@ -30,7 +30,7 @@ function loadStripe(): Promise<any> {
 }
 
 // Le formulaire Stripe habillé comme le reste du site : fond sombre, vert Razzia, Geist, coins arrondis.
-const APPEARANCE = {
+export const APPEARANCE = {
   theme: 'night',
   labels: 'above',
   variables: {
@@ -47,7 +47,7 @@ const APPEARANCE = {
     '.Block': { backgroundColor: '#141416', border: '1px solid rgba(255, 255, 255, 0.09)' },
   },
 };
-const FONTS = [{ cssSrc: 'https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap' }];
+export const FONTS = [{ cssSrc: 'https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap' }];
 
 export function PaymentPage() {
   const q = new URLSearchParams(location.search);
