@@ -127,7 +127,7 @@ async function checkout(user: { id: string; email?: string }, f: 'premium' | 'vi
 async function portal(user: { id: string }): Promise<Response> {
   const r = await row(user.id);
   if (!r?.customer) return bad('Aucun paiement sur ce compte.', 404);
-  const open = () => stripe('billing_portal/sessions', { customer: r.customer, return_url: `${SITE}/compte` });
+  const open = () => stripe('billing_portal/sessions', { customer: r.customer, return_url: `${SITE}/compte`, locale: 'fr' });
   try {
     return json({ url: (await open()).url });
   } catch (e: any) {
