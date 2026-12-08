@@ -370,6 +370,8 @@
   .nv-chip { width: 210px; padding: 14px 15px; }
   .nv-stack { width: min(290px, 80vw); }
   .nv-plan-grid { grid-template-columns: minmax(0, 1fr); max-width: 520px; }
+  /* Cartes l'une sous l'autre : Premium allégée de deux lignes (voir PLAN_TEL_HIDE). */
+  .nv-plan li.nv-hide-tel { display: none; }
   .nv-faq { grid-template-columns: minmax(0, 1fr); }
   .nv-head-left { position: static; }
 }

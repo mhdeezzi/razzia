@@ -558,6 +558,11 @@ function Proof() {
 const MARBRE_VALLEE = ['#06151a', '#1b454b', '#0a1e23', '#5f8f90', '#10292e', '#b9cfca', '#0c2227'];
 const MARBRE_FALAISE = ['#150d08', '#6e4426', '#24160d', '#c89558', '#3a2414', '#f1d9a6', '#1d120b'];
 
+// Lignes de Premium retirées sur cette page : « En feu ce soir… » partout ; deux autres seulement quand les cartes sont
+// l'une sous l'autre (téléphone), pour que Premium ne soit pas beaucoup plus longue que Lifetime.
+const PLAN_DROP = ['En feu ce soir, chat noir, où va l’argent'];
+const PLAN_TEL_HIDE = ['Razzia assuré, pile ou face et Value', 'Compos officielles et relance automatique avant le match'];
+
 function Plans() {
   return (
     <section id="tarifs" className="nv-plans" data-tone="light">
@@ -585,11 +590,13 @@ function Plans() {
                 {p.cta}
               </Btn>
               <ul>
-                {p.items.map(([, t], k) => (
-                  <li key={k}>
-                    <Check size={15} weight="bold" /> <span>{t}</span>
-                  </li>
-                ))}
+                {p.items
+                  .filter(([, t]) => !(typeof t === 'string' && PLAN_DROP.includes(t)))
+                  .map(([, t], k) => (
+                    <li key={k} className={typeof t === 'string' && PLAN_TEL_HIDE.includes(t) ? 'nv-hide-tel' : undefined}>
+                      <Check size={15} weight="bold" /> <span>{t}</span>
+                    </li>
+                  ))}
               </ul>
             </article>
           );
