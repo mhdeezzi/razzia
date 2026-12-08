@@ -7,6 +7,12 @@
 //   GET  /api/sim?tick=1                       -> horloge : relance d'avant-match et bilans (tâche planifiée Supabase)
 // Variables Vercel : GH_TOKEN (jeton GitHub avec Actions: write et Contents: read sur le dépôt), GH_REPO (optionnel).
 const REPO = process.env.GH_REPO ?? 'mhdeezzi/razzia';
+
+/**
+ * Calcul vraiment en cours. GitHub laisse parfois un lancement « en file » pour toujours (impossible à annuler ou à
+ * supprimer, vu le 7 décembre 2026) : en file depuis plus de 2 heures, c'est un fantôme, il ne compte plus.
+ */
+const active = (w: any) => w.status !== 'completed' && !(w.status !== 'in_progress' && Date.now() - Date.parse(w.created_at) > 2 * 3_600_000);
 const WORKFLOW = 'simulate.yml';
 const BRANCH = 'resultats';
 
@@ -50,7 +56,7 @@ async function inFlight(): Promise<any[]> {
   const r = await gh(`/actions/workflows/${WORKFLOW}/runs?per_page=100`);
   // Lecture impossible : on ne fait pas comme s'il n'y avait rien en cours (le lancement est alors refusé).
   if (!r.ok) throw new Error(`GitHub ${r.status}`);
-  return ((await r.json()).workflow_runs ?? []).filter((w: any) => w.status !== 'completed');
+  return ((await r.json()).workflow_runs ?? []).filter(active);
 }
 
 /**
@@ -64,10 +70,8 @@ async function refreshBilan(workflow: string, at: string | undefined, gapMin = 1
     const r = await gh(`/actions/workflows/${workflow}/runs?per_page=3`);
     if (!r.ok) return false;
     const runs: any[] = (await r.json()).workflow_runs ?? [];
-    // Un calcul « en cours » depuis plus d'une heure est un fantôme de GitHub (resté en file pour toujours, impossible à
-    // annuler) : il ne bloque plus les relances (le bilan NBA est resté figé une nuit derrière l'un d'eux).
-    const live = (w: any) => w.status !== 'completed' && Date.now() - Date.parse(w.created_at) < 60 * 60_000;
-    if (runs.some((w) => live(w) || Date.now() - Date.parse(w.created_at) < gapMin * 60_000)) return false;
+    // Un fantôme de GitHub (voir active) ne bloque plus les relances : le bilan NBA est resté figé une nuit derrière l'un d'eux.
+    if (runs.some((w) => active(w) || Date.now() - Date.parse(w.created_at) < gapMin * 60_000)) return false;
     return (await gh(`/actions/workflows/${workflow}/dispatches`, { method: 'POST', body: JSON.stringify({ ref: 'main' }) })).ok;
   } catch {
     return false; /* GitHub injoignable : le bilan reste tel quel */
@@ -150,7 +154,7 @@ async function tick(): Promise<Response> {
         odds.set(day, r.ok ? await r.json() : {});
       }
       const tr = await gh(`/actions/workflows/simulate-tennis.yml/runs?per_page=50`);
-      const tRunning: any[] = tr.ok ? ((await tr.json()).workflow_runs ?? []).filter((w: any) => w.status !== 'completed') : [];
+      const tRunning: any[] = tr.ok ? ((await tr.json()).workflow_runs ?? []).filter(active) : [];
       const ids = todo.filter((e) => {
         const o = odds.get(e.day)?.[e.id];
         const ml = o?.last?.ml ?? o?.first?.ml;
@@ -191,7 +195,7 @@ async function tick(): Promise<Response> {
     }
     if (ids.length) {
       const fr = await gh(`/actions/workflows/simulate-foot.yml/runs?per_page=50`);
-      const fRunning: any[] = fr.ok ? ((await fr.json()).workflow_runs ?? []).filter((w: any) => w.status !== 'completed') : [];
+      const fRunning: any[] = fr.ok ? ((await fr.json()).workflow_runs ?? []).filter(active) : [];
       const todo = ids.filter((id) => !fRunning.some((w) => String(w.display_title ?? '').split(' ')[1]?.split(',').includes(id)));
       if (todo.length) {
         const d = await gh(`/actions/workflows/simulate-foot.yml/dispatches`, { method: 'POST', body: JSON.stringify({ ref: 'main', inputs: { ids: todo.join(','), request_id: 'avant-match' } }) });
@@ -250,12 +254,13 @@ async function health(): Promise<Response> {
       continue;
     }
     const runs: any[] = (await r.json()).workflow_runs ?? [];
-    const stuck = runs.filter((w) => w.status !== 'completed' && age(w.created_at) > 0.5).length;
+    const stuck = runs.filter((w) => active(w) && age(w.created_at) > 0.5).length;
+    const ghosts = runs.filter((w) => w.status !== 'completed' && !active(w)).length;
     const recent = runs.filter((w) => w.status === 'completed' && age(w.updated_at) < 6);
     const failed = recent.filter((w) => w.conclusion === 'failure').length;
     // Bloqué plus de 30 min, ou au moins 3 échecs et plus d'un quart des calculs des 6 dernières heures.
     const ok = stuck === 0 && !(failed >= 3 && failed > recent.length / 4);
-    checks.push({ name, ok, detail: `${stuck} bloqué(s) plus de 30 min, ${failed} échec(s) sur ${recent.length} en 6 h` });
+    checks.push({ name, ok, detail: `${stuck} bloqué(s) plus de 30 min, ${failed} échec(s) sur ${recent.length} en 6 h${ghosts ? `, ${ghosts} fantôme(s) GitHub ignoré(s)` : ''}` });
   }
   const ok = checks.every((c) => c.ok);
   return Response.json({ ok, at: new Date(now).toISOString(), checks }, { status: ok ? 200 : 503, headers: noStore });

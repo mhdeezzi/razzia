@@ -9,6 +9,12 @@
 import { createHash } from 'node:crypto';
 
 const REPO = process.env.GH_REPO ?? 'mhdeezzi/razzia';
+
+/**
+ * Calcul vraiment en cours. GitHub laisse parfois un lancement « en file » pour toujours (impossible à annuler ou à
+ * supprimer, vu le 7 décembre 2026) : en file depuis plus de 2 heures, c'est un fantôme, il ne compte plus.
+ */
+const active = (w: any) => w.status !== 'completed' && !(w.status !== 'in_progress' && Date.now() - Date.parse(w.created_at) > 2 * 3_600_000);
 const WORKFLOW = 'simulate-foot.yml';
 const TOKEN = (process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN ?? process.env.GH_PAT ?? '').trim();
 
@@ -128,7 +134,7 @@ export async function POST(request: Request): Promise<Response> {
     if (!kIds.length) return bad(ids.length > 1 ? 'Aucun match à venir dans cette demande.' : 'Match commencé ou introuvable : pas de simulation.', 409);
     const rr = await gh(`/actions/workflows/${WORKFLOW}/runs?per_page=50`);
     if (!rr.ok) throw new Error(String(rr.status));
-    const running: any[] = ((await rr.json()).workflow_runs ?? []).filter((w: any) => w.status !== 'completed');
+    const running: any[] = ((await rr.json()).workflow_runs ?? []).filter(active);
     const same = running.find((w) => { const t = String(w.display_title ?? '').split(' ')[1]?.split(',') ?? []; return kIds.every((id) => t.includes(id)); });
     if (same) return Response.json({ status: 'queued', req: String(same.display_title).split(' · ').pop() }, { headers: noStore });
     if (running.length >= 10) return bad('Trop de simulations en cours : réessaie dans quelques minutes.', 429);

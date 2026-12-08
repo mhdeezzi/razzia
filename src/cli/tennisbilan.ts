@@ -82,6 +82,10 @@ for (const i of [0, 1, 2, 3]) {
     }
 }
 
+/** Même tournoi malgré des noms écrits autrement (« Swiss Indoors Basel » et « Basel », « Finals » et « ATP Finals »). */
+const words = (n: string) => String(n ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z]+/).filter((w) => w.length >= 4 && !['open', 'masters', 'indoors', 'swiss', 'erste', 'bank', 'championships', 'cup'].includes(w));
+const sameTourney = (a: string, b: string) => { const A = words(a), B = new Set(words(b)); return A.some((w) => B.has(w)); };
+
 // Premier jour du tennis (24 octobre) : simulé avec l'ancien moteur, avant ses corrections (forme, plafond au marché,
 // jours sans jouer). Hors du bilan, comme les premiers matchs NBA de l'ancien moteur.
 const OLD_ENGINE = new Set(['1639081871', '1639017929', '1639065243', '1639121217', '1639121174']);
@@ -97,11 +101,14 @@ for (const f of existsSync(simsDir) ? readdirSync(simsDir) : []) {
   const kH = sk(nameKey(s.home.name)), kA = sk(nameKey(s.away.name));
   // Le match joué entre ces deux joueurs le plus près du jour prévu (de la veille à 3 jours après : pluie, report).
   const t = Date.parse(s.day);
-  const near = <T extends { date: string }>(l: T[]) =>
-    l.filter((x) => Date.parse(x.date) >= t - 86_400_000 && Date.parse(x.date) <= t + 3 * 86_400_000).sort((a, b) => Math.abs(Date.parse(a.date) - t) - Math.abs(Date.parse(b.date) - t))[0];
+  const near = <T extends { date: string }>(l: T[], after = 3) =>
+    l.filter((x) => Date.parse(x.date) >= t - 86_400_000 && Date.parse(x.date) <= t + after * 86_400_000).sort((a, b) => Math.abs(Date.parse(a.date) - t) - Math.abs(Date.parse(b.date) - t))[0];
   const pk = [kH, kA].sort().join('|');
   // TennisMyLife d'abord (source de l'historique), ESPN en attendant ; même clé de paire pour ne pas compter deux fois.
-  const tml = near(byPair.get(pk) ?? []);
+  // Le match des deux joueurs dans le même tournoi, jusqu'à 10 jours après le jour prévu (une simulation de quart ou de
+  // finale porte parfois un jour estimé trop tôt) ; sinon, autour du jour prévu comme avant.
+  const pairs = byPair.get(pk) ?? [];
+  const tml = near(pairs.filter((x) => sameTourney(s.tourney, x.tourney)), 10) ?? near(pairs);
   const e = tml ? undefined : near(espn.get(pk) ?? []);
   const m = tml ?? e;
   // Un match = une paire de joueurs dans un tournoi et un tour (le numéro de match TennisMyLife peut servir deux fois).
@@ -130,6 +137,20 @@ for (const f of existsSync(simsDir) ? readdirSync(simsDir) : []) {
   };
   rows.push(row);
   seen.set(one, { row, built: s.meta?.builtAt ?? '' });
+}
+// Un match déjà compté ne sort plus du bilan : s'il n'est plus retrouvé (résultat ESPN des 4 derniers jours seulement,
+// TennisMyLife pas encore à jour), sa ligne précédente est gardée, sauf si le même match est déjà compté sous un autre
+// identifiant (mêmes joueurs, même tournoi, même tour).
+try {
+  const old = JSON.parse(readFileSync(join(dir, 'bilan.json'), 'utf8')).rows as Row[];
+  const ids = new Set(rows.map((r) => String(r.id)));
+  const same = (a: Row, b: Row) => [sk(nameKey(a.home)), sk(nameKey(a.away))].sort().join('|') === [sk(nameKey(b.home)), sk(nameKey(b.away))].sort().join('|') && a.tourney === b.tourney && a.round === b.round;
+  for (const r of old ?? []) {
+    if (ids.has(String(r.id)) || OLD_ENGINE.has(String(r.id)) || rows.some((x) => same(x, r))) continue;
+    rows.push(r);
+  }
+} catch {
+  /* pas encore de bilan */
 }
 rows.sort((a, b) => (b.start ?? b.day).localeCompare(a.start ?? a.day));
 
