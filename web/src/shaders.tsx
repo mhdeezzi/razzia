@@ -47,7 +47,8 @@ function usePageShown() {
  * `ring` : version des ronds de probabilité. Un seul quart de noir, en taches plus petites et plus mobiles, pour que la
  * couleur domine dès l'ouverture (sinon tout un côté du cercle reste noir quelques secondes).
  */
-export function WarpBg({ c1, c2, ring, mono }: { c1: string; c2?: string; ring?: boolean; mono?: boolean }) {
+/** `palette` : marbre libre, plus lent et à grandes veines (cartes de formules de la nouvelle page d'accueil). */
+export function WarpBg({ c1, c2, ring, mono, palette }: { c1: string; c2?: string; ring?: boolean; mono?: boolean; palette?: string[] }) {
   // Le marbre (WebGL, coûteux à démarrer) arrive juste après l'affichage de la page, en fondu : le clic qui change de
   // page ne fige plus l'écran le temps de préparer le shader.
   const [on, setOn] = useState(false);
@@ -90,7 +91,9 @@ export function WarpBg({ c1, c2, ring, mono }: { c1: string; c2?: string; ring?:
       {on && (
         <Suspense fallback={null}>
           {/* Marbre très doux : calculé à faible résolution (le flou ne se voit pas), ce qui le rend bien moins coûteux. */}
-          {ring ? (
+          {palette ? (
+            <Warp key={gen} className="warp-in" style={fill} minPixelRatio={1} maxPixelCount={260_000} colors={palette} proportion={0.42} softness={1} distortion={0.16} swirl={0.5} swirlIterations={10} shape="stripes" shapeScale={0.14} rotation={v.rotation} frame={v.frame} speed={still() || !seen ? 0 : 0.22} />
+          ) : ring ? (
             <Warp key={gen} className="warp-in" style={fill} minPixelRatio={1} maxPixelCount={120_000} colors={[toHex(c1), '#000000', mix(toHex(c1), '#ffffff', v.light), toHex(c2 ?? c1)]} proportion={v.proportion} softness={1} distortion={v.distortion} swirl={v.swirl} swirlIterations={8} shape="checks" shapeScale={v.shapeScale} rotation={v.rotation} frame={v.frame} speed={still() || !seen ? 0 : 0.7} />
           ) : mono ? (
             // En-tête d'une fiche : traînées de flamme à la couleur de l'équipe à domicile sur beaucoup de noir. La couleur
