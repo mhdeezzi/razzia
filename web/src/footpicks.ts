@@ -56,10 +56,12 @@ export function footCategories(r: FootResult, deco: FootDeco = {}): Category[] {
   // Match rouge : le combiné à handicap passe devant seulement s'il passe plus souvent que la double chance du favori
   // (Málaga : 76 % contre 66 %) ; sinon c'est la double chance (Espanyol : 68 % contre plus pour « Espanyol ou nul »).
   const flipHandicap = r.tier === 'flip' && /[ha][+-]1\.5/.test(r.combo.id) && r.combo.p > (P[homeFav ? '1X' : 'X2'] ?? 1);
+  // Match pile ou face (rouge) dont le combiné contient un handicap : en tête, le handicap seul (« Como +1 » du programme :
+  // ne perd pas, ou d'un seul but), sans le reste du combiné. C'est lui qui compte au bilan.
+  const hcap = flipHandicap ? list([`${r.combo.id[0]}+1.5`]) : [];
   const cats: Category[] = [
-    // Match pile ou face (rouge) dont le combiné contient un handicap (« ne perd pas, ou d'un seul but ») : il passe en tête,
-    // c'est lui qui compte au bilan.
-    { id: 'combo', label: 'Combiné', items: combos, risky: r.combo.risky, ...(flipHandicap ? { first: true } : {}) },
+    ...(hcap.length ? [{ id: 'pick', label: 'Razzia', items: [{ ...hcap[0], warn: undefined }], first: true }] : []),
+    { id: 'combo', label: 'Combiné', items: combos, risky: r.combo.risky, ...(flipHandicap && !hcap.length ? { first: true } : {}) },
     { id: 'win', label: 'Vainqueur', items: winner, warn: winWarn === 'Déconseillé', risky: winWarn === 'Risqué' },
     ...(bigFav ? [] : [{ id: 'double', label: 'Double chance', items: double }]),
   ];
