@@ -10,6 +10,25 @@ import type { FootResult } from './foot.tsx';
 export const WIN_FLIP = 0.6, WIN_RISKY = 0.7;
 export const LDEM_MIN = 0.65;
 export const BIG_FAV_ODDS = 1.25;
+/** Matchs à partir de cette date : règles de la pastille (fiche et bilan). Avant : règles d'avant, bilan inchangé. */
+export const PILL_RULES_FROM = '2026-12-10T12:00:00Z';
+/** Pastille verte (Razzia assuré ou normal) : le programme affiche la victoire du favori. */
+export const greenPill = (r: Pick<FootResult, 'tier'>) => r.tier === 'sure' || r.tier === 'normal';
+const isDouble = (id: string | undefined) => !!id && /^(1X|X2)(\+|$)/.test(id);
+/** Favori de la pastille : celui du pronostic Razzia, sinon le plus probable. */
+export const pillSide = (r: Pick<FootResult, 'pick' | 'final'>): '1' | '2' => {
+  const b = (r.pick?.id ?? '').split('+')[0];
+  return b === '1' || b === '1X' ? '1' : b === '2' || b === 'X2' ? '2' : r.final.h >= r.final.a ? '1' : '2';
+};
+/** Pari compté au bilan, d'après la pastille : verte la victoire seule, orange la double chance (« ou nul »), rouge
+ * le +1 (premier onglet de la fiche). Seulement pour les matchs à partir de PILL_RULES_FROM. */
+export function pillBet(r: Pick<FootResult, 'tier' | 'pick' | 'final' | 'start'>): string | undefined {
+  if (r.start < PILL_RULES_FROM) return undefined;
+  const w = pillSide(r);
+  if (greenPill(r)) return w;
+  if (r.tier === 'risky') return w === '1' ? '1X' : 'X2';
+  return undefined;
+}
 
 export interface FootDeco {
   /** Habillage d'un pari (logo, marbre) ; `id` est l'identifiant du marché. */
@@ -37,7 +56,10 @@ export function playable<T extends Pick<FootResult, 'market' | 'pick' | 'combo' 
 
 /** Catégories de paris : combiné, vainqueur, double chance, score exact, LDEM (l'ordre affiché vient d'orderCats). */
 export function footCategories(input: FootResult, deco: FootDeco = {}): Category[] {
-  const r = playable(input);
+  // Pastille verte (matchs à venir) : la double chance n'est jamais en tête, le combiné reste visible même sous 1,20, et
+  // le pari compté est la victoire (pillBet) ; pas de pronostic de remplacement. Sinon, pronostic injouable remplacé.
+  const fresh = input.start >= PILL_RULES_FROM, green = fresh && greenPill(input);
+  const r = green ? input : playable(input);
   const P = r.probs, L = r.labels;
   const o = r.market?.odds;
   const homeFav = r.final.h >= r.final.a;
@@ -50,7 +72,7 @@ export function footCategories(input: FootResult, deco: FootDeco = {}): Category
     if (p == null || !L[id]) return undefined;
     let out: Outcome = { id, title: L[id], p, fair: p > 0 ? 1 / p : undefined, odds: oddsOf[id], implied: nv?.[id], mkt: mktOf[id], ...(r.tier === 'flip' ? { noValue: true } : {}) };
     if (deco.item) out = deco.item(id, out);
-    if (r.pick?.id === id) if (r.tier === 'sure') out.safe = 'Razzia assuré';
+    if (r.pick?.id === id) if (r.tier === 'sure' && !(r.start >= PILL_RULES_FROM && isDouble(id))) out.safe = 'Razzia assuré';
     if (r.combo.id === id) {
       if (r.combo.risky) out.warn = 'Risqué';
       else if (!out.safe) out.safe = 'Combiné rattaché';
@@ -63,7 +85,9 @@ export function footCategories(input: FootResult, deco: FootDeco = {}): Category
   const winner = list([top(homeFav ? ['1', '2', 'X'] : ['2', '1', 'X'])]);
   const wp = winner[0]?.p ?? 0;
   const winWarn = wp < WIN_FLIP ? 'Déconseillé' : wp < WIN_RISKY ? 'Risqué' : undefined;
-  if (winner[0] && winWarn && !winner[0].warn) winner[0] = { ...winner[0], warn: winWarn, safe: undefined };
+  // Pastille verte : la victoire perd son étiquette Risqué seulement quand Razzia la voit plus probable que le marché.
+  const winValue = green && !!winner[0] && winWarn === 'Risqué' && nv?.[winner[0].id] != null && winner[0].p > nv[winner[0].id];
+  if (winner[0] && winWarn && !winner[0].warn && !winValue) winner[0] = { ...winner[0], warn: winWarn, safe: undefined };
   // Double chance du favori (« Leeds ou nul »), comme le pronostic du verdict : « Leeds ou Tottenham » (pas de nul)
   // contredisait le scénario du match quand il finit sur un nul.
   const double = list([homeFav ? '1X' : 'X2']);
@@ -79,15 +103,15 @@ export function footCategories(input: FootResult, deco: FootDeco = {}): Category
   const hcap = flipHandicap ? list([`${r.combo.id[0]}+1.5`]) : [];
   const cats: Category[] = [
     ...(hcap.length ? [{ id: 'pick', label: 'Razzia', items: [{ ...hcap[0], warn: undefined }], first: true }] : []),
-    { id: 'combo', label: 'Combiné', items: combos, risky: r.combo.risky, ...(flipHandicap && !hcap.length ? { first: true } : {}) },
-    { id: 'win', label: 'Vainqueur', items: winner, warn: winWarn === 'Déconseillé', risky: winWarn === 'Risqué' },
-    ...(bigFav ? [] : [{ id: 'double', label: 'Double chance', items: double }]),
+    { id: 'combo', label: 'Combiné', items: combos, risky: r.combo.risky, ...(flipHandicap && !hcap.length ? { first: true } : {}), ...(green ? { keep: true } : {}) },
+    { id: 'win', label: 'Vainqueur', items: winner, warn: winWarn === 'Déconseillé', risky: winWarn === 'Risqué' && !winValue },
+    ...(bigFav ? [] : [{ id: 'double', label: 'Double chance', items: double, ...(green ? { notFirst: true } : {}) }]),
   ];
   // LDEM (les deux équipes marquent) : seulement à plus de 65 %.
   if ((P.btts ?? 0) > LDEM_MIN) cats.push({ id: 'btts', label: 'LDEM', items: list(['btts']) });
   // Pronostic Razzia (celui du grand cercle) : toujours le premier onglet, jamais masqué même sous 1,20, et c'est lui qui
   // compte au bilan. Avant, il pouvait disparaître (cote juste 1,19) et le bilan comptait le combiné risqué.
-  if (r.pick && !flipHandicap) {
+  if (r.pick && !flipHandicap && !(green && isDouble(r.pick.id))) {
     const dup = cats.find((c) => c.items[0]?.id === r.pick!.id);
     if (dup) dup.first = true;
     else { const it = item(r.pick.id); if (it) cats.unshift({ id: 'pick', label: 'Razzia', items: [{ ...it, warn: undefined }], first: true }); }
