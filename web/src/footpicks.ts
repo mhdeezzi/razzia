@@ -25,15 +25,12 @@ export function marketOdds(r: Pick<FootResult, 'market'>, id: string | undefined
   const m: Record<string, number> = { '1': o.h, X: o.d, '2': o.a, '1X': 1 / (1 / o.h + 1 / o.d), X2: 1 / (1 / o.a + 1 / o.d), '12': 1 / (1 / o.h + 1 / o.a) };
   return m[id];
 }
-/** Pronostic Razzia injouable (cote du marché sous 1,10, ex. « Juventus ou nul » à 1,03) : remplacé par la victoire du
- * favori, celle qu'affiche la pastille du programme, si elle est jouable ; sinon par le combiné rattaché s'il est sûr ;
- * sinon plus de pronostic (pastille orange). Appliqué à la fiche, à son grand rond et au bilan. */
-export function playable<T extends Pick<FootResult, 'market' | 'pick' | 'combo' | 'tier' | 'probs' | 'labels'>>(r: T): T {
+/** Pronostic Razzia injouable (cote du marché sous 1,10, ex. « Juventus ou nul » à 1,01) : remplacé par le combiné
+ * rattaché s'il est sûr, sinon aucun pronostic (pastille orange). Appliqué à la fiche, au programme et au bilan. */
+export function playable<T extends Pick<FootResult, 'market' | 'pick' | 'combo' | 'tier'>>(r: T): T {
   if (!r.pick) return r;
   const c = marketOdds(r, r.pick.id) ?? 1 / r.pick.p;
   if (c >= UNPLAYABLE) return r;
-  const w = r.pick.id.startsWith('1') ? '1' : '2', pw = r.probs[w];
-  if (pw && r.labels[w] && (marketOdds(r, w) ?? 1 / pw) >= UNPLAYABLE) return { ...r, pick: { id: w, label: r.labels[w], p: pw }, tier: pw >= 0.85 ? 'sure' : 'normal' };
   if (!r.combo.risky && 1 / r.combo.p >= UNPLAYABLE) return { ...r, pick: { id: r.combo.id, label: r.combo.label, p: r.combo.p }, tier: r.combo.p >= 0.85 ? 'sure' : 'normal' };
   return { ...r, pick: null, tier: 'risky' };
 }
@@ -66,9 +63,7 @@ export function footCategories(input: FootResult, deco: FootDeco = {}): Category
   const winner = list([top(homeFav ? ['1', '2', 'X'] : ['2', '1', 'X'])]);
   const wp = winner[0]?.p ?? 0;
   const winWarn = wp < WIN_FLIP ? 'Déconseillé' : wp < WIN_RISKY ? 'Risqué' : undefined;
-  // Victoire devenue le pronostic Razzia (double chance injouable) : mise en avant, sans étiquette Risqué.
-  const winPick = !!winner[0] && r.pick?.id === winner[0].id;
-  if (winner[0] && winWarn && !winner[0].warn && !winPick) winner[0] = { ...winner[0], warn: winWarn, safe: undefined };
+  if (winner[0] && winWarn && !winner[0].warn) winner[0] = { ...winner[0], warn: winWarn, safe: undefined };
   // Double chance du favori (« Leeds ou nul »), comme le pronostic du verdict : « Leeds ou Tottenham » (pas de nul)
   // contredisait le scénario du match quand il finit sur un nul.
   const double = list([homeFav ? '1X' : 'X2']);
@@ -85,7 +80,7 @@ export function footCategories(input: FootResult, deco: FootDeco = {}): Category
   const cats: Category[] = [
     ...(hcap.length ? [{ id: 'pick', label: 'Razzia', items: [{ ...hcap[0], warn: undefined }], first: true }] : []),
     { id: 'combo', label: 'Combiné', items: combos, risky: r.combo.risky, ...(flipHandicap && !hcap.length ? { first: true } : {}) },
-    { id: 'win', label: 'Vainqueur', items: winner, warn: !winPick && winWarn === 'Déconseillé', risky: !winPick && winWarn === 'Risqué' },
+    { id: 'win', label: 'Vainqueur', items: winner, warn: winWarn === 'Déconseillé', risky: winWarn === 'Risqué' },
     ...(bigFav ? [] : [{ id: 'double', label: 'Double chance', items: double }]),
   ];
   // LDEM (les deux équipes marquent) : seulement à plus de 65 %.
