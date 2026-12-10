@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { ArrowLeft, CaretRight, Check, Coins, ListBullets, ShieldCheck, SoccerBall, SquaresFour, WarningCircle } from '@phosphor-icons/react';
 import { Callout, Empty, FicheMarble, glow, Link, PageHero, Ring, Segmented, SimProgress, TeamMark, useEntryState, longestWord } from './ui.tsx';
 import { marbleVars, PickTabs } from './results.tsx';
-import { footCategories, playable, WIN_RISKY } from './footpicks.ts';
+import { footCategories, playable } from './footpicks.ts';
 import { SideColors } from './flags.ts';
 import { WarpBg } from './shaders.tsx';
 import { PublicRecord } from './record.tsx';
@@ -34,7 +34,7 @@ export interface FootResult {
   h2h?: Array<{ date: string; lg: number; league?: string; home: number; away: number; score: [number, number] }>;
 }
 interface SlateMatch { id: string; lg: number; league: string; round?: string; start: string; home: { id: number; name: string }; away: { id: number; name: string }; state: 'pre' | 'in' | 'post'; score?: [number, number]; minute?: string; odds?: Odds }
-interface SimIndex { id: string; lg: number; start: string; home: string; away: string; final: { h: number; d: number; a: number }; tier: Tier; pick: { id?: string; label: string; p: number } | null; combo?: { id: string; label: string; p: number; risky: boolean }; at: string; noOdds?: boolean }
+interface SimIndex { id: string; lg: number; start: string; home: string; away: string; final: { h: number; d: number; a: number }; tier: Tier; pick: { id?: string; label: string; p: number } | null; at: string; noOdds?: boolean }
 type State = { status: 'loading' } | { status: 'none' } | { status: 'queued' | 'running'; startedAt?: string; url?: string } | { status: 'done'; result: FootResult } | { status: 'failed'; error?: string; url?: string };
 type Slate = { matches: SlateMatch[]; sims: SimIndex[] };
 
@@ -148,25 +148,17 @@ function Crest({ t, size = 'md' }: { t: { id: number; logo?: string }; size?: 's
 
 // ——— Paliers ———
 /** Pastille du programme, selon sa couleur : rouge (pile ou face) « Lyon +1 » (handicap +1 = Lyon ne perd pas),
- * orange (risqué) « OL ou nul » (double chance), vert « Lyon » (victoire sèche, avec sa probabilité de victoire).
- * Vert, la victoire seulement si elle n'est pas risquée (70 % ou plus, comme l'onglet Vainqueur) ; sinon le pronostic
- * de la fiche (cote Razzia), et pas une double chance dont la cote du marché est sous 1,10. */
-function simPill(sim: SimIndex, odds?: Odds) {
+ * orange (risqué) « OL ou nul » (double chance), vert « Lyon » (victoire sèche, avec sa probabilité de victoire). */
+function simPill(sim: SimIndex) {
   const cls = sim.tier === 'flip' ? ' flip' : sim.tier === 'risky' ? ' risky' : '';
   const base = (sim.pick?.id ?? '').split('+')[0];
-  const home = base === '1' || base === '1X' || base === 'h' ? true : base === '2' || base === 'X2' || base === 'a' ? false : sim.final.h >= sim.final.a;
+  const home = base === '1' || base === '1X' ? true : base === '2' || base === 'X2' ? false : sim.final.h >= sim.final.a;
   const team = home ? sim.home : sim.away;
   const pWin = home ? sim.final.h : sim.final.a;
   const pDc = pWin + sim.final.d;
   if (sim.tier === 'flip') return { text: `${short(team)} +1`, p: pDc, cls };
   if (sim.tier === 'risky') return { text: `${tri(team)} ou nul`, p: pDc, cls };
-  if (pWin >= WIN_RISKY || !sim.pick) return { text: short(team), p: pWin, cls };
-  const r = { market: odds && { odds }, pick: sim.pick as { id: string; label: string; p: number }, combo: sim.combo ?? { id: '', label: '', p: 1, risky: true }, tier: sim.tier, probs: {}, labels: {} };
-  const pick = playable(r).pick;
-  if (!pick) return { text: `${tri(team)} ou nul`, p: pDc, cls: ' risky' };
-  const b = pick.id.split('+');
-  const text = b[0] === 'h' || b[0] === 'a' ? `${short(team)} +1` : b[0] === '1X' || b[0] === 'X2' ? `${tri(team)} ou nul` : short(team);
-  return { text, p: pick.p, cls };
+  return { text: short(team), p: pWin, cls };
 }
 
 // ——— Programme ———
@@ -441,7 +433,7 @@ function Who({ m, side, align }: { m: SlateMatch; side: 'home' | 'away'; align?:
   );
 }
 
-function FootSimPill({ sim, running, ended, odds }: { sim?: SimIndex; running: boolean; ended?: boolean; odds?: Odds }) {
+function FootSimPill({ sim, running, ended }: { sim?: SimIndex; running: boolean; ended?: boolean }) {
   if (running)
     return (
       <span className="conf-pill run">
@@ -451,7 +443,7 @@ function FootSimPill({ sim, running, ended, odds }: { sim?: SimIndex; running: b
   // Match commencé ou fini sans simulation : plus rien à lancer (on ne simule jamais un match commencé).
   if (!sim && ended) return <span className="conf-pill wait">Non simulé</span>;
   if (!sim) return <span className="conf-pill go">Simuler</span>;
-  const p = simPill(sim, odds);
+  const p = simPill(sim);
   return (
     <span className={`conf-pill sim${p.cls}`} title={sim.pick?.label}>
       {p.text} <b>{pct0(p.p)}</b>
@@ -470,7 +462,7 @@ function FootRow({ m, sim, running, i }: { m: SlateMatch; sim?: SimIndex; runnin
       </div>
       <span className="cell-odds">{oddsText(m.odds) ?? <span className="muted small">Sans cote</span>}</span>
       <span style={{ textAlign: 'center' }}>
-        <FootSimPill sim={sim} running={running} ended={stateOf(m) !== 'pre'} odds={m.odds} />
+        <FootSimPill sim={sim} running={running} ended={stateOf(m) !== 'pre'} />
       </span>
       <CaretRight size={16} className="row-caret" />
     </Link>
@@ -484,7 +476,7 @@ function FootUne({ matches, sims }: { matches: SlateMatch[]; sims: Map<string, S
   if (!m) return null;
   const st = stateOf(m);
   const sim = sims.get(m.id);
-  const p = sim && simPill(sim, m.odds);
+  const p = sim && simPill(sim);
   return (
     <Link href={matchPath(m)} className="hb-une">
       <span className="hb-une-k">À la une</span>
@@ -510,7 +502,7 @@ function FootUne({ matches, sims }: { matches: SlateMatch[]; sims: Map<string, S
 
 function FootCard({ m, sim, running, i }: { m: SlateMatch; sim?: SimIndex; running: boolean; i: number }) {
   const st = stateOf(m);
-  const p = sim && !running ? simPill(sim, m.odds) : undefined;
+  const p = sim && !running ? simPill(sim) : undefined;
   const who = (side: 'home' | 'away') => {
     const t = m[side];
     const lost = st === 'post' && m.score && (side === 'home' ? m.score[0] <= m.score[1] : m.score[1] <= m.score[0]);
@@ -542,7 +534,7 @@ function FootCard({ m, sim, running, i }: { m: SlateMatch; sim?: SimIndex; runni
             {p.text} {pct0(p.p)}
           </span>
         ) : (
-          <FootSimPill sim={sim} running={running} ended={stateOf(m) !== 'pre'} odds={m.odds} />
+          <FootSimPill sim={sim} running={running} ended={stateOf(m) !== 'pre'} />
         )}
         <span className="mono muted">{oddsText(m.odds) ?? (stateOf(m) === 'pre' ? 'Cotes à venir' : '')}</span>
       </div>
