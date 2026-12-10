@@ -1,7 +1,7 @@
 // Catégories de pronostics du foot, partagées par la fiche (foot.tsx) et le bilan (src/cli/footbilan.ts) : le bilan
 // compte exactement le premier onglet affiché (orderCats). La fiche ajoute seulement l'habillage (logos, couleurs).
 import { fairScore } from './fairscore.ts';
-import { orderCats } from './picks.ts';
+import { orderCats, UNPLAYABLE } from './picks.ts';
 import { marketById } from '../../src/foot/markets.ts';
 import type { Category, Outcome } from './picks.ts';
 import type { FootResult } from './foot.tsx';
@@ -18,8 +18,26 @@ export interface FootDeco {
   exact?: (sc: { h: number; a: number; p: number }, out: Outcome) => Outcome;
 }
 
+/** Cote du marché d'un pronostic mis en avant (victoire, ou double chance déduite des cotes victoire et nul). */
+export function marketOdds(r: Pick<FootResult, 'market'>, id: string | undefined): number | undefined {
+  const o = r.market?.odds;
+  if (!o || !id) return undefined;
+  const m: Record<string, number> = { '1': o.h, X: o.d, '2': o.a, '1X': 1 / (1 / o.h + 1 / o.d), X2: 1 / (1 / o.a + 1 / o.d), '12': 1 / (1 / o.h + 1 / o.a) };
+  return m[id];
+}
+/** Pronostic Razzia injouable (cote du marché sous 1,10, ex. « Juventus ou nul » à 1,01) : remplacé par le combiné
+ * rattaché s'il est sûr, sinon aucun pronostic (pastille orange). Appliqué à la fiche, au programme et au bilan. */
+export function playable<T extends Pick<FootResult, 'market' | 'pick' | 'combo' | 'tier'>>(r: T): T {
+  if (!r.pick) return r;
+  const c = marketOdds(r, r.pick.id) ?? 1 / r.pick.p;
+  if (c >= UNPLAYABLE) return r;
+  if (!r.combo.risky && 1 / r.combo.p >= UNPLAYABLE) return { ...r, pick: { id: r.combo.id, label: r.combo.label, p: r.combo.p }, tier: r.combo.p >= 0.85 ? 'sure' : 'normal' };
+  return { ...r, pick: null, tier: 'risky' };
+}
+
 /** Catégories de paris : combiné, vainqueur, double chance, score exact, LDEM (l'ordre affiché vient d'orderCats). */
-export function footCategories(r: FootResult, deco: FootDeco = {}): Category[] {
+export function footCategories(input: FootResult, deco: FootDeco = {}): Category[] {
+  const r = playable(input);
   const P = r.probs, L = r.labels;
   const o = r.market?.odds;
   const homeFav = r.final.h >= r.final.a;

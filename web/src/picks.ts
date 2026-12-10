@@ -55,7 +55,12 @@ export const isValue = (o: Outcome) => isValueRule(o);
 /** Matchs d'avant le 8 novembre 2026 : bilans comptés avec l'ancienne Value (cote 1,30, sans cote déduite). */
 export const OLD_VALUE_BEFORE = '2026-11-08';
 
-export function orderCats(input: Category[], opts: { keepOrder?: boolean; oldValue?: boolean } = {}): Category[] {
+/** Cote sous 1,10 : pari injouable, jamais conseillé ni affiché, même en tête de fiche, et jamais compté au bilan (trois
+ * sports). Cote du marché (bookmaker, ou déduite pour la double chance) ; sans cote publiée, la cote juste (1 / p). */
+export const UNPLAYABLE = 1.1;
+export const unplayable = (o: Pick<Outcome, 'odds' | 'mkt' | 'p'> | undefined) => { const c = o?.odds ?? o?.mkt ?? (o?.p ? 1 / o.p : undefined); return c != null && c < UNPLAYABLE; };
+export function orderCats(all: Category[], opts: { keepOrder?: boolean; oldValue?: boolean } = {}): Category[] {
+  const input = all.filter((c) => !unplayable(c.items[0]));
   const isValue = (o: Outcome) => isValueRule(o, opts.oldValue);
   // Tennis : ordre de la fiche gardé tel quel, rien de masqué (trois paris seulement) ; seule la pastille Value s'ajoute.
   if (opts.keepOrder) return input.map((c) => (c.warn ? c : { ...c, items: c.items.map((o) => (isValue(o) ? { ...o, value: true } : o)) }));
