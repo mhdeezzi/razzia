@@ -82,13 +82,18 @@ export class FlashscoreOddsProvider {
         const key = JSON.stringify([sport, match.id, match.state, flip]);
         const cached = this.cache.get(key);
         let value: OddsGame;
-        if (cached && this.now() - cached.at < 5000) value = cached.value;
+        // Avant-match déjà coté : les cotes bougent peu, une relecture par minute suffit et évite que Flashscore nous
+        // bloque. Pas encore de cote, ou en direct : relu toutes les cinq secondes.
+        if (cached && this.now() - cached.at < (match.state === 'pre' && cached.value.books.length ? 60_000 : 5000)) value = cached.value;
         else {
           let pending = this.pending.get(key);
           if (!pending) {
             pending = (async () => {
               const snapshot = await this.client.odds(match, { liveMarkets: ['HOME_AWAY', 'HOME_DRAW_AWAY', 'ASIAN_HANDICAP', 'OVER_UNDER'], liveScopes: [sport === 'nba' ? 'FULL_TIME_OVER_TIME' : 'FULL_TIME'] });
               const value = withReference({ ...target, sport, state: match.state === 'in' ? 'in' : 'pre', sourceId: match.id, books: flashscoreBooks(snapshot, sport, flip, this.now()), errors: snapshot.errors }, this.now());
+              // Flashscore en pause (limite de débit) ou réponse vide : on garde les dernières cotes d'avant-match connues ;
+              // leur âge reste celui de la source, et les fiches écartent celles devenues trop anciennes.
+              if (!value.books.length && match.state === 'pre' && cached?.value.books.length) return cached.value;
               this.cache.set(key, { at: this.now(), value });
               if (this.cache.size > 200) this.cache.delete(this.cache.keys().next().value!);
               return value;

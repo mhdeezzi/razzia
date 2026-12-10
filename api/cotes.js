@@ -805,13 +805,14 @@ var FlashscoreOddsProvider = class {
         const key = JSON.stringify([sport, match.id, match.state, flip]);
         const cached = this.cache.get(key);
         let value;
-        if (cached && this.now() - cached.at < 5e3) value = cached.value;
+        if (cached && this.now() - cached.at < (match.state === "pre" && cached.value.books.length ? 6e4 : 5e3)) value = cached.value;
         else {
           let pending = this.pending.get(key);
           if (!pending) {
             pending = (async () => {
               const snapshot = await this.client.odds(match, { liveMarkets: ["HOME_AWAY", "HOME_DRAW_AWAY", "ASIAN_HANDICAP", "OVER_UNDER"], liveScopes: [sport === "nba" ? "FULL_TIME_OVER_TIME" : "FULL_TIME"] });
               const value2 = withReference({ ...target, sport, state: match.state === "in" ? "in" : "pre", sourceId: match.id, books: flashscoreBooks(snapshot, sport, flip, this.now()), errors: snapshot.errors }, this.now());
+              if (!value2.books.length && match.state === "pre" && cached?.value.books.length) return cached.value;
               this.cache.set(key, { at: this.now(), value: value2 });
               if (this.cache.size > 200) this.cache.delete(this.cache.keys().next().value);
               return value2;

@@ -42,7 +42,8 @@ export function usePrices(sport: Sport, targets: OddsTarget[], interval = 15_000
       window.clearTimeout(timer);
       if (stopped || busy || document.visibilityState === 'hidden' || !matches.length) return;
       busy = true;
-      let next = interval;
+      // Que des matchs d'avant-match pas encore imminents : une relecture par minute suffit.
+      let next = matches.every((t) => t.state === 'pre' && Date.parse(t.start) - Date.now() > 30 * 60_000) ? Math.max(interval, 60_000) : interval;
       try {
         const games = await readPrices(sport, matches);
         failures = 0;
@@ -50,7 +51,7 @@ export function usePrices(sport: Sport, targets: OddsTarget[], interval = 15_000
         if (!stopped) setVersion((v) => v + 1);
       } catch {
         failures++;
-        next = Math.min(interval, 2000 * failures);
+        next = Math.min(next, 2000 * failures);
       } finally {
         busy = false;
         if (!stopped) timer = window.setTimeout(poll, next);
