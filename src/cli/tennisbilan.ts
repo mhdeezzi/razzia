@@ -19,7 +19,9 @@ const MIN_ODDS = 1.15; // ligne de sets proposée seulement si sa cote juste dé
 const shown = (p: number) => Math.round(p * 1000) / 1000;
 
 type Tier = 'sure' | 'mid' | 'flip';
-type Pick = { kind: 'vainqueur' | 'sets'; need?: number; label: string; won: boolean };
+type Pick = { kind: 'vainqueur' | 'sets'; need?: number; label: string; won: boolean; odds?: number };
+/** Cote sous 1,10 (marché, sinon cote juste) : pari injouable, ni affiché ni compté (comme la fiche, web/src/picks.ts). */
+const UNPLAYABLE = 1.1;
 interface Row {
   id: string; day: string; start: string; tourney: string; round: string; home: string; away: string;
   pHome: number; pMarket?: number; homeWon: boolean; score: string; tier: Tier; pick: Pick;
@@ -39,8 +41,8 @@ function pickOf(s: any, favWon: boolean, favSets: number): Pick {
   // Outsider victime d'un chat noir du favori : on garde la victoire du favori.
   const catFav = s.blackCat && s.blackCat.victim !== side;
   if (L && !catFav && (dogUp(s) || shown(winP) <= T_HEDGE_FIRST))
-    return { kind: 'sets', need: L.need, label: `${fav} au moins ${L.need === 1 ? 'un set' : 'deux sets'}`, won: favWon || favSets >= L.need };
-  return { kind: 'vainqueur', label: fav, won: favWon };
+    return { kind: 'sets', need: L.need, label: `${fav} au moins ${L.need === 1 ? 'un set' : 'deux sets'}`, won: favWon || favSets >= L.need, odds: 1 / L.c };
+  return { kind: 'vainqueur', label: fav, won: favWon, odds: s.market?.odds?.ml?.[i] ?? 1 / winP };
 }
 
 // Joueur reconnu par l'initiale du prénom et le nom de famille : « Aleksandr » et « Alexander » Shevchenko sont le
@@ -93,6 +95,7 @@ const OLD_ENGINE = new Set(['1639081871', '1639017929', '1639065243', '163912121
 const rows: Row[] = [];
 let voided = 0, late = 0;
 const seen = new Map<string, { row: Row; built: string }>();
+const unplayable = new Set<string>(); // pronostic à cote sous 1,10 : hors bilan
 const simsDir = join(dir, 'sims');
 for (const f of existsSync(simsDir) ? readdirSync(simsDir) : []) {
   if (!f.endsWith('.json')) continue;
@@ -128,6 +131,7 @@ for (const f of existsSync(simsDir) ? readdirSync(simsDir) : []) {
   const favWon = favHome === homeWon;
   const favSets = favWon ? m.wSets : m.lSets;
   const winP = Math.max(s.pHome, 1 - s.pHome);
+  if ((pickOf(s, favWon, favSets).odds ?? Infinity) < UNPLAYABLE) { unplayable.add(String(s.id)); continue; }
   const row: Row = {
     id: s.id, day: s.day, start: s.start, tourney: s.tourney, round: s.round, home: s.home.name, away: s.away.name,
     pHome: s.pHome, pMarket: s.market?.pHome, homeWon, score: homeWon ? m.score : m.score.split(' ').map((x) => x.replace(/^(\d+)-(\d+)/, '$2-$1')).join(' '),
@@ -146,7 +150,7 @@ try {
   const ids = new Set(rows.map((r) => String(r.id)));
   const same = (a: Row, b: Row) => [sk(nameKey(a.home)), sk(nameKey(a.away))].sort().join('|') === [sk(nameKey(b.home)), sk(nameKey(b.away))].sort().join('|') && a.tourney === b.tourney && a.round === b.round;
   for (const r of old ?? []) {
-    if (ids.has(String(r.id)) || OLD_ENGINE.has(String(r.id)) || rows.some((x) => same(x, r))) continue;
+    if (ids.has(String(r.id)) || unplayable.has(String(r.id)) || OLD_ENGINE.has(String(r.id)) || rows.some((x) => same(x, r))) continue;
     rows.push(r);
   }
 } catch {

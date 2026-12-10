@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { ArrowLeft, CaretRight, Check, Coins, ListBullets, ShieldCheck, SoccerBall, SquaresFour, WarningCircle } from '@phosphor-icons/react';
 import { Callout, Empty, FicheMarble, glow, Link, PageHero, Ring, Segmented, SimProgress, TeamMark, useEntryState, longestWord } from './ui.tsx';
 import { marbleVars, PickTabs } from './results.tsx';
-import { footCategories } from './footpicks.ts';
+import { footCategories, playable } from './footpicks.ts';
 import { SideColors } from './flags.ts';
 import { WarpBg } from './shaders.tsx';
 import { PublicRecord } from './record.tsx';
@@ -775,7 +775,8 @@ function RelaunchSteps({ r }: { r: FootResult }) {
   );
 }
 
-function FootVerdict({ r }: { r: FootResult }) {
+function FootVerdict({ r: input }: { r: FootResult }) {
+  const r = playable(input); // pronostic à cote du marché sous 1,10 : remplacé (injouable)
   const homeFav = r.final.h >= r.final.a;
   const fav = homeFav ? r.home : r.away;
   const dcP = homeFav ? r.final.h + r.final.d : r.final.a + r.final.d;
