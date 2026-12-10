@@ -67,7 +67,7 @@ test('un marché exige deux côtés actifs du même bookmaker et de la même pé
 test('âge du cache source : une relecture récente ne rajeunit pas la cote', () => {
   const g = game([q('home', { ageSeconds: 300 }), q('away', { ageSeconds: 300 })]);
   assert.equal(Date.parse(g.books[0].updated), NOW - 300_000);
-  assert.equal(game([q('home', { ageSeconds: 901 }), q('away', { ageSeconds: 901 })]).books.length, 0);
+  assert.equal(game([q('home', { ageSeconds: 10_801 }), q('away', { ageSeconds: 10_801 })]).books.length, 0);
   assert.equal(game([q('home', { phase: 'live', ageSeconds: 31 }), q('away', { phase: 'live', ageSeconds: 31 })]).books.length, 0);
   assert.equal(game([q('home', { status: 'stale' }), q('away', { status: 'stale' })]).books.length, 0);
 });
@@ -136,7 +136,7 @@ test('fiches : cotes live, retirées, trop anciennes ou antérieures à la cote 
   assert.equal(currentBook(g, new Date(NOW + 1000).toISOString()), undefined);
   assert.equal(currentBook({ ...g, state: 'in' }), undefined);
   assert.equal(currentBook({ ...g, selected: undefined }), undefined);
-  assert.equal(currentBook(g, undefined, NOW + 901_000), undefined);
+  assert.equal(currentBook(g, undefined, NOW + 10_801_000), undefined);
 });
 test('conversion NBA décimale/américaine sans confusion, ni relance/changement des probabilités', () => {
   const g = game([q('home', { odds: 2.5 }), q('away', { odds: 1.5 })]);
