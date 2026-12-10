@@ -150,15 +150,21 @@ test('conversion NBA décimale/américaine sans confusion, ni relance/changement
   const f = { ...target, final: { h: 0.6, d: 0.25, a: 0.15 }, market: { odds: { h: 2, d: 3, a: 4 }, src: 'pinnacle' } };
   assert.equal(withFootPrices(f).final, f.final);
 });
-test('fournisseur rapide : un seul appel de cotes partagé, rafraîchi après cinq secondes', async () => {
+test('fournisseur rapide : un seul appel de cotes partagé, avant-match coté rafraîchi après une minute', async () => {
   const { state, provider } = fixture();
   const [a, b] = await Promise.all([provider.read('nba', [target]), provider.read('nba', [target])]);
   assert.equal(state.comparisons, 1); assert.equal(a[0].books[0].home, 2.1); assert.equal(b[0].sourceId, 'test0001');
-  state.now += 4999; state.price = '2.60';
+  state.now += 59_999; state.price = '2.60';
   assert.equal((await provider.read('nba', [target]))[0].books[0].home, 2.1);
   state.now += 2;
   assert.equal((await provider.read('nba', [target]))[0].books[0].home, 2.6);
   assert.equal(state.comparisons, 2);
+});
+test('Flashscore en pause : les dernières cotes d’avant-match restent servies', async () => {
+  const { state, provider } = fixture();
+  assert.equal((await provider.read('nba', [target]))[0].books[0].home, 2.1);
+  state.now += 60_001; state.price = '';
+  assert.equal((await provider.read('nba', [target]))[0].books[0].home, 2.1);
 });
 test('source : inversion des équipes et rencontre d’un autre jour exclue', async () => {
   const { provider } = fixture();
