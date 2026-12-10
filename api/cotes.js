@@ -639,7 +639,7 @@ function sameParticipant(a, b, sport) {
 }
 
 // src/odds/prices.ts
-var MAX_AGE = { prematch: 15 * 6e4, live: 3e4 };
+var MAX_AGE = { prematch: 3 * 36e5, live: 3e4 };
 var decimal2 = (value) => typeof value === "number" && Number.isFinite(value) && value > 1;
 var quoteTime = (q) => Date.parse(q.fetchedAt) - (q.ageSeconds ?? 0) * 1e3;
 var freshMarket = (m, now = Date.now()) => Number.isFinite(Date.parse(m.updated)) && now - Date.parse(m.updated) >= -5e3 && now - Date.parse(m.updated) <= MAX_AGE[m.phase];

@@ -24,7 +24,9 @@ export interface OddsGame extends OddsTarget {
 }
 export interface OddsResponse { games: OddsGame[]; at: string; refreshAfterMs: number; errors: Record<string, string>; creditsLeft?: number; error?: string }
 
-export const MAX_AGE = { prematch: 15 * 60_000, live: 30_000 };
+// Avant-match : la copie que Flashscore sert depuis son cache a souvent 10 à 15 minutes ; une limite à 15 minutes faisait
+// apparaître et disparaître les cotes d'un rafraîchissement à l'autre. Une cote d'avant-match reste juste bien plus longtemps.
+export const MAX_AGE = { prematch: 3 * 3600_000, live: 30_000 };
 export const decimal = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 1;
 /** Age HTTP ajouté au temps écoulé depuis la lecture ; relire un cache ancien ne rajeunit pas son contenu. */
 export const quoteTime = (q: Pick<OddsQuote, 'fetchedAt' | 'ageSeconds'>) => Date.parse(q.fetchedAt) - (q.ageSeconds ?? 0) * 1000;
