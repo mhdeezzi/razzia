@@ -1,0 +1,30 @@
+# Relance tennis d'avant-match : tous les quarts d'heure, chaque match ATP qui commence dans 20 à 75 minutes et qui n'a
+# pas encore été simulé est lancé (un seul passage pour tous), pour qu'aucun match ne commence sans simulation.
+name: Relance tennis d'avant-match
+on:
+  schedule: [{ cron: '4,19,34,49 * * * *' }]
+  workflow_dispatch:
+concurrency: { group: avant-match-tennis, cancel-in-progress: false }
+permissions: { actions: write, contents: read }
+jobs:
+  relance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Matchs à simuler
+        run: |
+          # Simulations tennis déjà en file ou en cours : leurs matchs ne sont pas relancés une deuxième fois.
+          busy=$(gh run list --workflow simulate-tennis.yml --limit 30 --json displayTitle,status --jq '.[] | select(.status != "completed") | .displayTitle' | awk '{print $2}' | paste -sd, -)
+          node src/cli/tennispregame.ts https://razzia.me/api/tennis?slate=1 "$busy" | tee a-lancer.txt
+      - name: Lancement
+        run: |
+          read -r ids days < a-lancer.txt || true
+          [ -n "$ids" ] || { echo "rien à lancer"; exit 0; }
+          gh workflow run simulate-tennis.yml --ref main -f id="$ids" -f day="$days" -f request_id=avant-match
+          echo "lancé : $ids"
