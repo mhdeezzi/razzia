@@ -9,7 +9,7 @@ import { marketById } from '../foot/markets.ts';
 import { SHOWN_LEAGUES } from '../foot/picks.ts';
 // Règles de la fiche, chargées telles quelles (le contrôle de types du moteur ne lit pas les fichiers du site).
 const WEB = '../../web/src/';
-const { footCategories } = await import(`${WEB}footpicks.ts`);
+const { footCategories, pillBet } = await import(`${WEB}footpicks.ts`);
 const { orderCats, OLD_VALUE_BEFORE } = await import(`${WEB}picks.ts`);
 
 /** Pronostic compté : exactement le premier onglet de la fiche (mêmes catégories et même ordre que le site). */
@@ -59,7 +59,8 @@ for (const f of existsSync(join(dir, 'sims')) ? readdirSync(join(dir, 'sims')) :
   rows.push({
     id: s.id, lg: s.lg, start: s.start, home: s.home.name, away: s.away.name, score: sc, tier: s.tier,
     // Un seul pari par match : le premier onglet de la fiche (avant : le pronostic Razzia, sinon le combiné).
-    pick: firstPick(s, won, sc) ?? (s.pick ? { label: s.pick.label, p: s.pick.p, won: won(s.pick.id) } : null),
+    // Matchs à venir (règles de la pastille) : verte, la victoire seule ; orange, la double chance ; rouge, le +1.
+    pick: ((b) => b && s.labels?.[b] ? { label: s.labels[b], p: s.probs[b], won: won(b) } : null)(pillBet(s)) ?? firstPick(s, won, sc) ?? (s.pick ? { label: s.pick.label, p: s.pick.p, won: won(s.pick.id) } : null),
     combo: null as null | { label: string; p: number; won: boolean },
   });
 }

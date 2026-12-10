@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { ArrowLeft, CaretRight, Check, Coins, ListBullets, ShieldCheck, SoccerBall, SquaresFour, WarningCircle } from '@phosphor-icons/react';
 import { Callout, Empty, FicheMarble, glow, Link, PageHero, Ring, Segmented, SimProgress, TeamMark, useEntryState, longestWord } from './ui.tsx';
 import { marbleVars, PickTabs } from './results.tsx';
-import { footCategories, playable } from './footpicks.ts';
+import { footCategories, pillBet, playable } from './footpicks.ts';
 import { SideColors } from './flags.ts';
 import { WarpBg } from './shaders.tsx';
 import { PublicRecord } from './record.tsx';
@@ -776,7 +776,9 @@ function RelaunchSteps({ r }: { r: FootResult }) {
 }
 
 function FootVerdict({ r: input }: { r: FootResult }) {
-  const r = playable(input); // pronostic à cote du marché sous 1,10 : remplacé (injouable)
+  // Pastille verte (matchs à venir) : le grand rond montre la victoire, le pari compté au bilan.
+  const bet = pillBet(input), shownR = bet === '1' || bet === '2' ? { ...input, pick: { id: bet, label: input.labels[bet], p: input.probs[bet] } } : input;
+  const r = bet === '1' || bet === '2' ? shownR : playable(input); // sinon : pronostic à cote du marché sous 1,10 remplacé (injouable)
   const homeFav = r.final.h >= r.final.a;
   const fav = homeFav ? r.home : r.away;
   const dcP = homeFav ? r.final.h + r.final.d : r.final.a + r.final.d;
@@ -801,7 +803,7 @@ function FootVerdict({ r: input }: { r: FootResult }) {
           Arrive dans <b className="num">{pct(p)}</b> des simulations.
           {!r.pick && r.tier === 'risky' && ' Aucun pronostic assez sûr ici.'}
         </p>
-        {r.tier === 'sure' && (
+        {r.tier === 'sure' && (r.pick?.p ?? 0) >= 0.85 && (
           <Callout tone="badge-sure" icon={<ShieldCheck size={19} weight="light" />} title="Razzia assuré">
             <p>{SURE_TEXT}</p>
           </Callout>

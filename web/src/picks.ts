@@ -33,6 +33,8 @@ export interface Category {
   risky?: boolean; // risqué (point orange sur l'onglet)
   good?: boolean; // plus sûr que le vainqueur (point bleu sur l'onglet)
   first?: boolean; // toujours en tête (foot : combiné à handicap d'un match pile ou face)
+  notFirst?: boolean; // jamais en tête (foot, pastille verte : la double chance)
+  keep?: boolean; // affichée même sous 1,20 (foot : le combiné), tant que la cote reste jouable (1,10)
 }
 
 /** Cote d'un pari (bookmaker, sinon cote juste) : à 1,20 ou moins, la catégorie est masquée (trop peu à gagner). */
@@ -60,20 +62,24 @@ export const OLD_VALUE_BEFORE = '2026-11-08';
 export const UNPLAYABLE = 1.1;
 export const unplayable = (o: Pick<Outcome, 'odds' | 'mkt' | 'p'> | undefined) => { const c = o?.odds ?? o?.mkt ?? (o?.p ? 1 / o.p : undefined); return c != null && c < UNPLAYABLE; };
 export function orderCats(all: Category[], opts: { keepOrder?: boolean; oldValue?: boolean } = {}): Category[] {
+  const out = orderAll(all, opts), i = out.findIndex((c) => !c.notFirst);
+  return out[0]?.notFirst && i > 0 ? [out[i], ...out.filter((_, j) => j !== i)] : out;
+}
+function orderAll(all: Category[], opts: { keepOrder?: boolean; oldValue?: boolean }): Category[] {
   const input = all.filter((c) => !unplayable(c.items[0]));
   const isValue = (o: Outcome) => isValueRule(o, opts.oldValue);
   // Tennis : ordre de la fiche gardé tel quel, rien de masqué (trois paris seulement) ; seule la pastille Value s'ajoute.
   if (opts.keepOrder) return input.map((c) => (c.warn ? c : { ...c, items: c.items.map((o) => (isValue(o) ? { ...o, value: true } : o)) }));
   // Cote de 1,20 ou moins : la catégorie n'est pas affichée (trop peu à gagner). S'il ne reste alors aucun pari conseillé,
   // on garde quand même le mieux payé d'entre eux, pour proposer au moins un choix.
-  const tooLow = (c: Category) => !c.first && (catOdds(c) ?? Infinity) <= LOW_ODDS;
+  const tooLow = (c: Category) => !c.first && !c.keep && (catOdds(c) ?? Infinity) <= LOW_ODDS;
   const shown = input.filter((c) => !tooLow(c));
   const best = [...input].filter((c) => tooLow(c) && !c.warn).sort((a, b) => (catOdds(b) ?? 0) - (catOdds(a) ?? 0))[0];
   const cats = (shown.some((c) => !c.warn) || !best ? shown : [best, ...shown]).map((c) => (c.warn ? c : { ...c, items: c.items.map((o) => (isValue(o) ? { ...o, value: true } : o)) }));
   // Les value d'abord (de la plus probable à la moins probable), puis les autres.
   // Catégorie imposée en tête (foot : match pile ou face dont le combiné contient un handicap).
   const forced = cats.find((c) => c.first);
-  if (forced) return [forced, ...orderCats(input.filter((c) => !c.first), opts)];
+  if (forced) return [forced, ...orderAll(input.filter((c) => !c.first), opts)];
   const val = (c: Category) => c.items.some((o) => o.value);
   const vals = cats.filter(val).sort((a, b) => catP(b) - catP(a));
   if (vals.length) return [...vals, ...orderRest(cats.filter((c) => !val(c)))];
@@ -82,7 +88,7 @@ export function orderCats(all: Category[], opts: { keepOrder?: boolean; oldValue
 
 function orderRest(cats: Category[]): Category[] {
   const sorted = [...cats].sort((a, b) => catP(b) - catP(a));
-  const low = (c: Category) => (catOdds(c) ?? Infinity) < LOW_ODDS;
+  const low = (c: Category) => !c.keep && (catOdds(c) ?? Infinity) < LOW_ODDS;
   if (!sorted[0] || !low(sorted[0])) return sorted;
   const lead = sorted.find((c) => c.id === 'combo' && !low(c) && !c.warn) ?? sorted.find((c) => !low(c) && !c.warn);
   return lead ? [lead, ...sorted.filter((c) => c !== lead)] : sorted;
