@@ -62,7 +62,13 @@ function sameClub(a: string, b: string): boolean {
   return covers(xs, ys) || covers(ys, xs);
 }
 
-function player(s: string): { surnames: string[]; initial?: string; firstName?: string } {
+function player(s: string): { surnames: string[]; initial?: string; firstName?: string; prefix?: string } {
+  // Prénom abrégé sur plusieurs lettres quand deux joueurs portent le même nom : « Blanch Dar. » (Darwin, pas Dali).
+  const abbr = s.trim().match(/^(.+?)\s+([\p{L}'-]{2,}\.)$/u);
+  if (abbr) {
+    const surname = words(abbr[1]).join(' '), prefix = words(abbr[2]).join('');
+    if (surname && prefix) return { surnames: [surname], initial: prefix[0], prefix };
+  }
   const tokens = words(s);
   if (!tokens.length) return { surnames: [] };
   const tail = tokens.findIndex((w) => w.length === 1);
@@ -86,5 +92,7 @@ export function sameParticipant(a: string, b: string, sport: Sport): boolean {
   if (a.includes('/') || b.includes('/')) return false; // doubles : pas d'inférence depuis un seul nom
   const x = player(a), y = player(b);
   if (x.firstName && y.firstName && x.firstName !== y.firstName) return false;
+  const short = x.prefix ? x : y.prefix ? y : undefined, full = short === x ? y : x;
+  if (short?.prefix && (full.prefix ? full.prefix !== short.prefix : full.firstName && !full.firstName.startsWith(short.prefix))) return false;
   return !!x.initial && x.initial === y.initial && x.surnames.some((name) => y.surnames.includes(name));
 }

@@ -59,8 +59,8 @@ test('rapprochement foot : alias explicites, sans mélanger clubs, femmes et jeu
 });
 
 test('rapprochement tennis : initiales, accents et noms composés, sans seul patronyme', () => {
-  for (const [a, b] of [['Tomic B.', 'Bernard Tomic'], ['R. Bautista Agut', 'Roberto Bautista Agut'], ['Van Assche L.', 'Luca Van Assche'], ['Alexandre Müller', 'Muller A.']]) assert.ok(sameParticipant(a, b, 'tennis'), a + ' / ' + b);
-  for (const [a, b] of [['Zverev A.', 'Mischa Zverev'], ['John Smith', 'Jack Smith'], ['Zverev', 'Alexander Zverev'], ['J. Smith', 'John Smith / Jack Doe']]) assert.equal(sameParticipant(a, b, 'tennis'), false);
+  for (const [a, b] of [['Tomic B.', 'Bernard Tomic'], ['R. Bautista Agut', 'Roberto Bautista Agut'], ['Van Assche L.', 'Luca Van Assche'], ['Alexandre Müller', 'Muller A.'], ['Blanch Dar.', 'Darwin Blanch']]) assert.ok(sameParticipant(a, b, 'tennis'), a + ' / ' + b);
+  for (const [a, b] of [['Zverev A.', 'Mischa Zverev'], ['John Smith', 'Jack Smith'], ['Zverev', 'Alexander Zverev'], ['J. Smith', 'John Smith / Jack Doe'], ['Blanch Dar.', 'Dali Blanch']]) assert.equal(sameParticipant(a, b, 'tennis'), false);
 });
 
 test('score tennis : sets, points du jeu, avantage, serveur et jeu décisif', () => {
