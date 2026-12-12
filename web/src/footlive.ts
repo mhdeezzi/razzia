@@ -25,10 +25,11 @@ export function liveFor(t: Target, board: FsMatch[], now = Date.now()): LiveScor
 }
 
 let last: { at: number; matches: FsMatch[] } | undefined;
-/** Relu toutes les 20 s tant qu'un match du jour a commencé ou commence dans le quart d'heure (onglet visible). */
+/** Relu toutes les 20 s tant qu'un match a commencé dans les 12 dernières heures ou commence dans le quart d'heure (onglet
+ * visible) : un match terminé garde son score final Flashscore, sans retomber sur un score FotMob figé. */
 export function useFootLive<T extends Target>(targets: T[]): Map<string, LiveScore> {
   const now = Date.now();
-  const wanted = targets.filter((t) => t.state === 'in' || (t.state !== 'post' && Date.parse(t.start) < now + 15 * 60_000 && Date.parse(t.start) > now - 4 * 3600_000));
+  const wanted = targets.filter((t) => Date.parse(t.start) < now + 15 * 60_000 && Date.parse(t.start) > now - 12 * 3600_000);
   const on = wanted.length > 0;
   const [board, setBoard] = useState<FsMatch[]>(() => last?.matches ?? []);
   const [tick, setTick] = useState(0);
@@ -38,7 +39,7 @@ export function useFootLive<T extends Target>(targets: T[]): Map<string, LiveSco
     const read = async () => {
       if (document.visibilityState === 'hidden') return;
       try {
-        const r = await fetch('/api/flashscore?sport=foot', { cache: 'no-store', signal: AbortSignal.timeout(20_000) });
+        const r = await fetch('/api/flashscore?sport=foot&tous=1', { cache: 'no-store', signal: AbortSignal.timeout(20_000) });
         const d = await r.json();
         const matches = d?.boards?.foot?.matches as FsMatch[] | undefined;
         if (!stopped && Array.isArray(matches) && matches.length) { last = { at: Date.now(), matches }; setBoard(matches); }
