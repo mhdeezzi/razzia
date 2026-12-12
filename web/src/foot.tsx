@@ -6,6 +6,7 @@ import { ArrowLeft, CaretRight, Check, Coins, ListBullets, ShieldCheck, SoccerBa
 import { Callout, Empty, FicheMarble, glow, Link, PageHero, Ring, Segmented, SimProgress, TeamMark, useEntryState, longestWord } from './ui.tsx';
 import { marbleVars, PickTabs } from './results.tsx';
 import { footCategories, pillBet, playable } from './footpicks.ts';
+import { useFootLive } from './footlive.ts';
 import { SideColors } from './flags.ts';
 import { WarpBg } from './shaders.tsx';
 import { PublicRecord } from './record.tsx';
@@ -198,11 +199,14 @@ export function FootSchedulePage({ day }: { day: string | null }) {
   const [baseData, setData] = useState<Slate | undefined>(() => slateLast);
   const oddsDay = day && day >= localDay(Date.now() - 86_400_000) && day <= localDay(Date.now() + 7 * 86_400_000) ? day : localDay(Date.now());
   const prices = usePrices('foot', (baseData?.matches ?? []).filter((m) => localDay(m.start) === oddsDay).map((m) => ({ id: m.id, home: m.home.name, away: m.away.name, start: m.start, state: m.state })));
+  const live = useFootLive((baseData?.matches ?? []).filter((m) => localDay(m.start) === oddsDay));
   const data = useMemo(() => baseData && ({ ...baseData, matches: baseData.matches.map((m) => {
-    const current = prices.get(m.id), odds = footMarket(current, m.odds?.at);
+    const current = prices.get(m.id), odds = footMarket(current, m.odds?.at), l = live.get(m.id);
+    // Score en direct : Flashscore d'abord (plus frais), sinon FotMob (programme).
+    if (l) return { ...m, state: l.state, score: l.score, minute: l.minute, odds: odds ?? m.odds };
     const state = current?.sourceId && current.state !== 'pre' ? current.state : m.state;
     return odds || state !== m.state ? { ...m, state, odds: odds ?? m.odds } : m;
-  }) }), [baseData, prices]);
+  }) }), [baseData, prices, live]);
   const [error, setError] = useState<string>();
   const [view, setView] = useState<View>(storedView);
   const [status, setStatus] = useEntryState<Status>('statut', 'pre');
@@ -259,7 +263,7 @@ export function FootSchedulePage({ day }: { day: string | null }) {
   const anyLive = dayMatches.some((m) => stateOf(m) === 'in');
   useEffect(() => {
     if (!anyLive) return;
-    const t = window.setInterval(() => void load(), 60_000);
+    const t = window.setInterval(() => void load(), 30_000);
     return () => window.clearInterval(t);
   }, [anyLive, load]);
   const shown = dayMatches.filter((m) => stateOf(m) === status);
@@ -593,7 +597,9 @@ function FootHero({ id, r }: { id: string; r?: FootResult }) {
   useEffect(() => {
     void api('?slate=1').then(setSlate, () => setSlate({ matches: [], sims: [] }));
   }, []);
-  const m = slate?.matches?.find((x) => x.id === id);
+  const base = slate?.matches?.find((x) => x.id === id);
+  const l = useFootLive(base ? [base] : []).get(id);
+  const m = base && l ? { ...base, state: l.state, score: l.score, minute: l.minute } : base;
   if (!r && !m) return slate ? null : <span className="sk sk-hero" aria-busy="true" />;
   const st = m ? stateOf(m) : 'pre';
   const home = r?.home ?? m!.home, away = r?.away ?? m!.away;
