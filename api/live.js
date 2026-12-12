@@ -1767,7 +1767,7 @@ var Flashscore = class {
     }
   }
   async feed(name) {
-    if (!/^[a-zA-Z0-9_]+$/.test(name)) throw new Error("Nom de flux invalide");
+    if (!/^[a-zA-Z0-9_-]+$/.test(name)) throw new Error("Nom de flux invalide");
     const cached = this.cache.get(name);
     if (cached && this.now() - cached.at < this.ttlMs) return cached.feed;
     const existing = this.pending.get(name);
@@ -1796,7 +1796,7 @@ var Flashscore = class {
   }
   async board(sport, day = 0) {
     if (!SPORTS.includes(sport)) throw new Error("Sport invalide");
-    if (!Number.isInteger(day) || day < 0 || day > 7) throw new Error("Jour Flashscore : un entier de 0 \xE0 7");
+    if (!Number.isInteger(day) || day < -1 || day > 7) throw new Error("Jour Flashscore : un entier de -1 (hier) \xE0 7");
     const id = { foot: 1, tennis: 2, nba: 3 }[sport];
     return parseBoard(sport, await this.feed("f_" + id + "_" + day + "_3_en_1"));
   }

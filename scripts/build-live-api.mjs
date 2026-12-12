@@ -29,3 +29,8 @@ await build({
   banner: { js: '// Fichier généré par scripts/build-live-api.mjs à partir de src/odds (ne pas modifier à la main).' },
 });
 console.log('api/cotes.js écrit');
+await build({
+  entryPoints: ['src/foot/scores-api.ts'], outfile: 'api/scores.js', bundle: true, platform: 'node', format: 'esm', target: 'node22', legalComments: 'none',
+  banner: { js: '// Fichier généré par scripts/build-live-api.mjs à partir de src/foot/scores-api.ts (ne pas modifier à la main).' },
+});
+console.log('api/scores.js écrit');
