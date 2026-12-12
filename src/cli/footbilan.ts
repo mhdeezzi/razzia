@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { fixtures } from '../foot/fotmob.ts';
 import { marketById } from '../foot/markets.ts';
 import { SHOWN_LEAGUES } from '../foot/picks.ts';
+import { ESPN_LEAGUE, espnDay, resolve, ScoreSources } from '../foot/scores.ts';
 // Règles de la fiche, chargées telles quelles (le contrôle de types du moteur ne lit pas les fichiers du site).
 const WEB = '../../web/src/';
 const { footCategories, pillBet } = await import(`${WEB}footpicks.ts`);
@@ -42,8 +43,28 @@ for (const lg of SHOWN_LEAGUES) {
   const fx = await fixtures(lg, season, true).catch((e) => { failed++; console.error(`calendrier ${lg} illisible : ${(e as Error).message}`); return undefined; });
   for (const f of fx?.matches ?? []) if (f.finished && !f.cancelled && f.score) score.set(f.id, f.score);
 }
-if (failed === SHOWN_LEAGUES.size) {
-  console.error('FotMob injoignable : bilan laissé tel quel.');
+// Deuxième source, indépendante : ESPN (src/foot/scores.ts). Un score n'est compté que si les sources disponibles sont
+// d'accord : FotMob et ESPN différents, le match attend (jamais de bilan faux) ; FotMob muet, ESPN suffit.
+const sources = new ScoreSources();
+const espnFinal = new Map<string, [number, number]>();
+let espnFailed = 0, disagree = 0, fromEspn = 0;
+for (const f of existsSync(join(dir, 'sims')) ? readdirSync(join(dir, 'sims')) : []) {
+  const s = JSON.parse(readFileSync(join(dir, 'sims', f), 'utf8'));
+  if (!ESPN_LEAGUE[s.lg] || Date.parse(s.start) > Date.now() - 2.5 * 3600_000 || prev.rows?.some((r: any) => r.id === s.id && r.score && r.checked)) continue;
+  try {
+    const rows = await sources.espn(ESPN_LEAGUE[s.lg], espnDay(s.start));
+    const v = resolve({ id: s.id, lg: s.lg, home: s.home.name, away: s.away.name, start: s.start }, [], rows);
+    if (v?.state === 'post') espnFinal.set(s.id, v.score);
+  } catch { espnFailed++; }
+}
+for (const [id, e] of espnFinal) {
+  const fm = score.get(id);
+  if (!fm) { score.set(id, e); fromEspn++; }
+  else if (fm[0] !== e[0] || fm[1] !== e[1]) { score.delete(id); disagree++; console.error(`scores différents pour ${id} : FotMob ${fm.join('-')}, ESPN ${e.join('-')} — match en attente`); }
+}
+console.log(`ESPN : ${espnFinal.size} scores finaux recoupés, ${fromEspn} ajoutés (FotMob muet), ${disagree} en désaccord, ${espnFailed} lectures ratées`);
+if (failed === SHOWN_LEAGUES.size && !espnFinal.size) {
+  console.error('FotMob et ESPN injoignables : bilan laissé tel quel.');
   process.exit(1);
 }
 const rows = [];
@@ -58,6 +79,8 @@ for (const f of existsSync(join(dir, 'sims')) ? readdirSync(join(dir, 'sims')) :
   const won = (id: string) => marketById.get(id)!.win(Math.min(sc[0], 10), Math.min(sc[1], 10));
   rows.push({
     id: s.id, lg: s.lg, start: s.start, home: s.home.name, away: s.away.name, score: sc, tier: s.tier,
+    // Score recoupé par ESPN (deux sources d'accord) : plus besoin de le relire.
+    checked: espnFinal.has(s.id) || !!prev.rows?.find((r: any) => r.id === s.id)?.checked,
     // Un seul pari par match : le premier onglet de la fiche (avant : le pronostic Razzia, sinon le combiné).
     // Matchs à venir (règles de la pastille) : verte, la victoire seule ; orange, la double chance ; rouge, le +1.
     pick: ((b) => b && s.labels?.[b] ? { label: s.labels[b], p: s.probs[b], won: won(b) } : null)(pillBet(s)) ?? firstPick(s, won, sc) ?? (s.pick ? { label: s.pick.label, p: s.pick.p, won: won(s.pick.id) } : null),

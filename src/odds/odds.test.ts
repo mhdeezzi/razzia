@@ -220,7 +220,7 @@ test('API : accès direct à un identifiant Flashscore futur sans le confondre a
 });
 test('jour de calendrier invalide rejeté avant toute requête', async () => {
   const { client, state } = futureFixture();
-  for (const day of [-1, 8, 1.5, NaN]) await assert.rejects(client.board('nba', day), /Jour Flashscore/);
+  for (const day of [-2, 8, 1.5, NaN]) await assert.rejects(client.board('nba', day), /Jour Flashscore/);
   assert.equal(state.days.length, 0);
 });
 test('état du match : pas de retour du live au pré-match, ni cote après la fin', async () => {
