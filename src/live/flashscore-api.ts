@@ -5,6 +5,8 @@ export function flashscoreApi(client = new Flashscore({ oddsLocale: 'fr' })) {
   return async (request: Request): Promise<Response> => {
     const params = new URL(request.url).searchParams;
     const sport = params.get('sport'), id = params.get('id'), withOdds = params.get('odds');
+    // tous=1 : tout le tableau du jour (à venir, en cours, terminés), pour garder le score final d'un match fini.
+    const all = params.get('tous') === '1';
     const headers = { 'Cache-Control': 'no-store' };
     if ((sport != null && !SPORTS.includes(sport as Sport)) || (id != null && (!sport || !/^[a-zA-Z0-9]{8}$/.test(id))) || (withOdds != null && !['0', '1'].includes(withOdds)) || (withOdds === '1' && !id)) {
       return Response.json({ error: 'Utiliser sport=foot|tennis|nba et un identifiant Flashscore de 8 caractères ; odds=1 ajoute les cotes à une fiche.' }, { status: 400, headers });
@@ -27,7 +29,7 @@ export function flashscoreApi(client = new Flashscore({ oddsLocale: 'fr' })) {
       await Promise.all(sports.map(async (s) => {
         try {
           const board = await client.board(s);
-          boards[s] = { ...board, matches: board.matches.filter((m) => m.state === 'in') };
+          boards[s] = { ...board, matches: all ? board.matches : board.matches.filter((m) => m.state === 'in') };
           if (board.stale) errors[s] = board.staleReason ?? 'Dernier tableau connu, source indisponible';
         } catch (e) { errors[s] = e instanceof Error ? e.message : 'Source indisponible'; }
       }));
