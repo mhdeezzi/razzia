@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { adjusted, ZERO, type Coefs } from './adjust.ts';
 import { loadGames, type Game, type Odds } from './data.ts';
-import { matchRaw, type Fixture } from './fotmob.ts';
+import { CUP_IDS, matchRaw, type Fixture } from './fotmob.ts';
 import { probs, marketById } from './markets.ts';
 import { DEFAULT_RATING, type RatingParams } from './ratings.ts';
 import { gameState, outcome, reweight, simulateMatch } from './sim.ts';
@@ -69,7 +69,7 @@ export async function predictMany(list: Array<{ f: Fixture; odds?: Odds }>, n = 
     const sh = [shooters(g0.sides[0]), shooters(g0.sides[1])];
     const sim = simulateMatch({ lambda: lh, shotQ: r.shotQ[0], redRate: r.red[0], shooters: sh[0] }, { lambda: la, shotQ: r.shotQ[1], redRate: r.red[1], shooters: sh[1] }, { n, gs: gameState(M.k) });
     const e = outcome(sim.grid);
-    const cup = [42, 73].includes(f.lg);
+    const cup = CUP_IDS.has(f.lg);
     const w = cup ? M.wCup : M.w;
     let grid = sim.grid;
     if (odds && w > 0) {
