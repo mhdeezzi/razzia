@@ -16,10 +16,12 @@ export const BIG_ITALY = new Set([9885, 8636, 8564, 9875, 8686, 8524, 10171]); /
 export const SHOWN_LEAGUES = new Set([47, 87, 53, 42, 73, 55, 54, 138, 133]);
 
 /** `top` : clubs de l'élite (LaLiga, Premier League) ; en Coupe du Roi et en EFL Cup, seuls leurs matchs sont affichés. */
+const SEVILLA = 8302;
 export function shown(m: { lg: number; home: { id: number }; away: { id: number } }, top?: Set<number>): boolean {
   if (!SHOWN_LEAGUES.has(m.lg)) return false;
   if (m.lg === 55) return BIG_ITALY.has(m.home.id) || BIG_ITALY.has(m.away.id);
-  if (m.lg === 138 || m.lg === 133) return !top || top.has(m.home.id) || top.has(m.away.id);
+  // Coupes nationales : seulement les affiches entre deux clubs de l'élite, plus tous les matchs de Séville.
+  if (m.lg === 138 || m.lg === 133) return !top || (top.has(m.home.id) && top.has(m.away.id)) || m.home.id === SEVILLA || m.away.id === SEVILLA;
   return true;
 }
 
