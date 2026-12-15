@@ -17,6 +17,9 @@ export const LEAGUES: Array<{ id: number; key: string; name: string; main: boole
   { id: 53, key: 'FRA', name: 'Ligue 1', main: true },
   { id: 42, key: 'UCL', name: 'Ligue des Champions', main: true, cup: true },
   { id: 73, key: 'UEL', name: 'Ligue Europa', main: true, cup: true },
+  // Coupes nationales affichées : seulement les matchs d'un club du championnat de l'élite (src/foot/picks.ts).
+  { id: 138, key: 'CDR', name: 'Coupe du Roi', main: true, cup: true },
+  { id: 133, key: 'EFL', name: 'EFL Cup', main: true, cup: true },
   { id: 57, key: 'NED', name: 'Eredivisie', main: false },
   { id: 61, key: 'POR', name: 'Liga Portugal', main: false },
   { id: 40, key: 'BEL', name: 'Pro League', main: false },
@@ -40,6 +43,14 @@ export const LEAGUES: Array<{ id: number; key: string; name: string; main: boole
   { id: 118, key: 'ARM', name: 'Championnat arménien', main: false, since: 2025 },
 ];
 
+/** Coupes nationales suivies match par match, et le championnat d'élite de leur pays. Leurs petits clubs (2e division et
+ * en dessous, absents des données) forment ensemble une « division inférieure » notée sur leurs matchs de coupe. */
+export const DOMESTIC_CUPS: Record<number, number> = { 138: 87, 133: 47 };
+/** Coupes (européennes et nationales) : pas un championnat, l'équipe n'y est pas rattachée. */
+export const CUP_IDS = new Set([42, 73, ...Object.keys(DOMESTIC_CUPS).map(Number)]);
+/** Championnat fictif des petits clubs d'une coupe nationale. */
+export const lowerOf = (cup: number) => 100_000 + cup;
+
 /** Coupes dont on ne garde que le calendrier (dates des matchs, pour les jours de repos et l'enchaînement des matchs). */
 export const CALENDAR_CUPS = [132, 133, 138, 141, 209, 134, 10216]; // FA Cup, EFL Cup, Copa del Rey, Coppa Italia, DFB Pokal, Coupe de France, Conference League
 
@@ -61,7 +72,9 @@ async function getJson(url: string): Promise<any> {
   }
 }
 
-export interface Fixture { id: string; lg: number; season: string; date: string; round?: string; home: { id: number; name: string }; away: { id: number; name: string }; finished: boolean; cancelled: boolean; score?: [number, number] }
+export interface Fixture { id: string; lg: number; season: string; date: string; round?: string; home: { id: number; name: string }; away: { id: number; name: string }; finished: boolean; cancelled: boolean; score?: [number, number];
+  /** Prolongation (ou tirs au but) : le score affiché n'est pas celui des 90 minutes. */
+  et?: boolean }
 
 /** Calendrier d'une compétition pour une saison (« 2024/2025 », ou « 2024 » pour les championnats sur l'année civile). */
 export async function fixtures(lg: number, season: string, fresh = false): Promise<{ seasons: string[]; matches: Fixture[] }> {
@@ -79,6 +92,7 @@ export async function fixtures(lg: number, season: string, fresh = false): Promi
         id: String(m.id), lg, season, date: m.status?.utcTime, round: m.round != null ? String(m.round) : undefined,
         home: { id: Number(m.home?.id), name: m.home?.name }, away: { id: Number(m.away?.id), name: m.away?.name },
         finished: !!m.status?.finished, cancelled: !!m.status?.cancelled, score: s ? [Number(s[1]), Number(s[2])] as [number, number] : undefined,
+        ...(/\b(AET|AP|Pen)\b|extra time|penalt/i.test(`${m.status?.reason?.short ?? ''} ${m.status?.reason?.long ?? ''}`) ? { et: true } : {}),
       };
     }),
   };
@@ -202,4 +216,15 @@ export async function match(f: Fixture): Promise<MatchRec | undefined> {
 /** Détail brut (avant-match : compositions probables/officielles, absences). */
 export async function matchRaw(id: string): Promise<any> {
   return getJson(`https://www.fotmob.com/api/data/matchDetails?matchId=${id}`);
+}
+
+/** Score à la fin du temps réglementaire (90 minutes et arrêts de jeu) d'un match allé en prolongation : FotMob note les
+ * buts du temps additionnel à la minute 90 et ceux de la prolongation à partir de 91. Indéfini si illisible. */
+export async function regulationScore(id: string): Promise<[number, number] | undefined> {
+  const d = await matchRaw(id).catch(() => undefined);
+  const ev: any[] | undefined = d?.content?.matchFacts?.events?.events;
+  if (!Array.isArray(ev)) return undefined;
+  const sc: [number, number] = [0, 0];
+  for (const e of ev) if (e.type === 'Goal' && !e.isPenaltyShootoutEvent && (Number(e.time) || 0) <= 90) sc[e.isHome ? 0 : 1]++;
+  return sc;
 }

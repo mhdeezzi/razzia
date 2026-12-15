@@ -6,6 +6,7 @@
 // eux (une équipe moyenne de Ligue 1 et une de Premier League n'ont pas la même force), et une équipe sans historique
 // (promue, nouvelle en coupe d'Europe) part d'un a priori de petite équipe.
 import type { Game } from './data.ts';
+import { CUP_IDS, DOMESTIC_CUPS, lowerOf } from './fotmob.ts';
 
 export interface RatingParams {
   halfLifeDays: number; // demi-vie d'un match
@@ -29,12 +30,14 @@ export interface Ratings {
   at: string;
 }
 
-const CUPS = new Set([42, 73]);
+const CUPS = CUP_IDS;
+// Réglé sur les coupes 2024-2026 (élite contre division inférieure) : log-perte 1N2 0,689.
+const LOWER_SD = 0.5;
 
 /** Ajuste les forces sur les matchs joués avant `before` (exclu). */
 export function fitRatings(games: Game[], before: string, p: RatingParams = DEFAULT_RATING, prev?: Ratings): Ratings {
   const t0 = Date.parse(before);
-  const rows: Array<{ h: number; a: number; lg: number; yh: number; ya: number; w: number }> = [];
+  const rows: Array<{ h: number; a: number; lg: number; yh: number; ya: number; w: number; dom?: boolean }> = [];
   const teamLeague = new Map<number, Map<number, number>>();
   for (const g of games) {
     const t = Date.parse(g.date);
@@ -47,7 +50,7 @@ export function fitRatings(games: Game[], before: string, p: RatingParams = DEFA
     const yh = g.xg ? p.goalsWeight * gh + (1 - p.goalsWeight) * g.xg[0] : gh;
     const ya = g.xg ? p.goalsWeight * ga + (1 - p.goalsWeight) * g.xg[1] : ga;
     if (!g.xg) w *= 0.7; // sans xG, le score seul est plus bruité
-    rows.push({ h: g.home.id, a: g.away.id, lg: g.lg, yh, ya, w });
+    rows.push({ h: g.home.id, a: g.away.id, lg: g.lg, yh, ya, w, ...(DOMESTIC_CUPS[g.lg] ? { dom: true } : {}) });
     if (!CUPS.has(g.lg))
       for (const id of [g.home.id, g.away.id]) {
         const m = teamLeague.get(id) ?? new Map<number, number>();
@@ -58,13 +61,21 @@ export function fitRatings(games: Game[], before: string, p: RatingParams = DEFA
   const att = new Map<number, number>(), def = new Map<number, number>(), weight = new Map<number, number>(), home = new Map<number, number>();
   const league = new Map<number, number>();
   for (const [id, m] of teamLeague) league.set(id, [...m.entries()].sort((a, b) => b[1] - a[1])[0][0]);
+  // Coupes nationales : un club sans championnat suivi rejoint la « division inférieure » de sa coupe. Seuls ses matchs
+  // contre un club suivi servent à le noter (entre petits clubs, rien ne situe leur niveau), sans toucher aux clubs
+  // suivis (rotations, enjeu différent).
+  for (let i = rows.length - 1; i >= 0; i--) if (rows[i].dom && !league.has(rows[i].h) && !league.has(rows[i].a)) rows.splice(i, 1);
+  for (const r of rows) if (r.dom) for (const id of [r.h, r.a]) if (!league.has(id)) league.set(id, lowerOf(r.lg));
+  const lower = (id: number) => (league.get(id) ?? 0) >= 100_000;
+  const fits = (r: { dom?: boolean }, id: number) => !r.dom || lower(id);
+  const hasLower = [...league.values()].some((l) => l >= 100_000);
   for (const r of rows) for (const id of [r.h, r.a]) { att.set(id, prev?.att.get(id) ?? 0); def.set(id, prev?.def.get(id) ?? 0); weight.set(id, (weight.get(id) ?? 0) + r.w); }
   for (const r of rows) if (!home.has(r.lg)) home.set(r.lg, prev?.home.get(r.lg) ?? 0.2);
   // A priori hiérarchique : chaque équipe est tirée vers la moyenne de SON championnat (mesurée à chaque tour, les coupes
   // d'Europe situant les championnats entre eux), une équipe peu connue vers « petite équipe » de son championnat.
   const lgAtt = new Map<number, number>(), lgDef = new Map<number, number>();
   const lgOf = (id: number) => league.get(id) ?? -1;
-  const fresh = (id: number) => ((weight.get(id) ?? 0) < 4 ? -p.newcomer * (1 - (weight.get(id) ?? 0) / 4) : 0);
+  const fresh = (id: number) => (!lower(id) && (weight.get(id) ?? 0) < 4 ? -p.newcomer * (1 - (weight.get(id) ?? 0) / 4) : 0);
   const priorA = (id: number) => (lgAtt.get(lgOf(id)) ?? 0) + fresh(id);
   const priorD = (id: number) => (lgDef.get(lgOf(id)) ?? 0) + fresh(id);
   const updLeagues = () => {
@@ -79,11 +90,15 @@ export function fitRatings(games: Game[], before: string, p: RatingParams = DEFA
     for (const [l, [x, w]] of sd) lgDef.set(l, x / w);
   };
   let c = prev?.c ?? Math.log(1.35);
-  const inv = 1 / (p.priorSd * p.priorSd);
+  const inv0 = 1 / (p.priorSd * p.priorSd);
+  // Petits clubs de coupe : quelques matchs par an, souvent face à leurs pareils ; sans a priori serré, ceux qui ont gagné
+  // un tour passaient pour des clubs de LaLiga. Ils restent proches du niveau moyen de leur division.
+  const invLow = 1 / (LOWER_SD * LOWER_SD);
+  const inv = (id: number) => (lower(id) ? invLow : inv0);
   for (let it = 0; it < 25; it++) {
     if (it % 3 === 0) updLeagues();
     // Constante : moyenne des buts.
-    { let num = 0, den = 0; for (const r of rows) { num += r.w * (r.yh + r.ya); den += r.w * (Math.exp(home.get(r.lg)! + att.get(r.h)! - def.get(r.a)!) + Math.exp(att.get(r.a)! - def.get(r.h)!)); } c = Math.log(num / den); }
+    { let num = 0, den = 0; for (const r of rows) { if (r.dom) continue; num += r.w * (r.yh + r.ya); den += r.w * (Math.exp(home.get(r.lg)! + att.get(r.h)! - def.get(r.a)!) + Math.exp(att.get(r.a)! - def.get(r.h)!)); } c = Math.log(num / den); }
     // Avantage du terrain par championnat (pas en coupe : souvent sur deux matchs, il compte quand même ; même traitement).
     const gH = new Map<number, number>(), hH = new Map<number, number>();
     for (const r of rows) { const lh = Math.exp(c + home.get(r.lg)! + att.get(r.h)! - def.get(r.a)!); gH.set(r.lg, (gH.get(r.lg) ?? 0) + r.w * (r.yh - lh)); hH.set(r.lg, (hH.get(r.lg) ?? 0) + r.w * lh); }
@@ -92,17 +107,35 @@ export function fitRatings(games: Game[], before: string, p: RatingParams = DEFA
     const gA = new Map<number, number>(), hA = new Map<number, number>();
     for (const r of rows) {
       const lh = Math.exp(c + home.get(r.lg)! + att.get(r.h)! - def.get(r.a)!), la = Math.exp(c + att.get(r.a)! - def.get(r.h)!);
-      gA.set(r.h, (gA.get(r.h) ?? 0) + r.w * (r.yh - lh)); hA.set(r.h, (hA.get(r.h) ?? 0) + r.w * lh);
-      gA.set(r.a, (gA.get(r.a) ?? 0) + r.w * (r.ya - la)); hA.set(r.a, (hA.get(r.a) ?? 0) + r.w * la);
+      if (fits(r, r.h)) { gA.set(r.h, (gA.get(r.h) ?? 0) + r.w * (r.yh - lh)); hA.set(r.h, (hA.get(r.h) ?? 0) + r.w * lh); }
+      if (fits(r, r.a)) { gA.set(r.a, (gA.get(r.a) ?? 0) + r.w * (r.ya - la)); hA.set(r.a, (hA.get(r.a) ?? 0) + r.w * la); }
     }
-    for (const [id, g] of gA) { const v = att.get(id)!; att.set(id, v + (g - (v - priorA(id)) * inv) / (hA.get(id)! + inv)); }
+    for (const [id, g] of gA) { const v = att.get(id)!; att.set(id, v + (g - (v - priorA(id)) * inv(id)) / (hA.get(id)! + inv(id))); }
     const gD = new Map<number, number>(), hD = new Map<number, number>();
     for (const r of rows) {
       const lh = Math.exp(c + home.get(r.lg)! + att.get(r.h)! - def.get(r.a)!), la = Math.exp(c + att.get(r.a)! - def.get(r.h)!);
-      gD.set(r.a, (gD.get(r.a) ?? 0) - r.w * (r.yh - lh)); hD.set(r.a, (hD.get(r.a) ?? 0) + r.w * lh);
-      gD.set(r.h, (gD.get(r.h) ?? 0) - r.w * (r.ya - la)); hD.set(r.h, (hD.get(r.h) ?? 0) + r.w * la);
+      if (fits(r, r.a)) { gD.set(r.a, (gD.get(r.a) ?? 0) - r.w * (r.yh - lh)); hD.set(r.a, (hD.get(r.a) ?? 0) + r.w * lh); }
+      if (fits(r, r.h)) { gD.set(r.h, (gD.get(r.h) ?? 0) - r.w * (r.ya - la)); hD.set(r.h, (hD.get(r.h) ?? 0) + r.w * la); }
     }
-    for (const [id, g] of gD) { const v = def.get(id)!; def.set(id, v + (g - (v - priorD(id)) * inv) / (hD.get(id)! + inv)); }
+    for (const [id, g] of gD) { const v = def.get(id)!; def.set(id, v + (g - (v - priorD(id)) * inv(id)) / (hD.get(id)! + inv(id))); }
+    // Niveau de chaque division inférieure, ajusté d'un bloc sur ses matchs contre les clubs suivis (les matchs entre
+    // petits clubs ne disent rien de leur niveau d'ensemble, et l'a priori serré le ferait bouger trop lentement).
+    if (hasLower) {
+      const sg = new Map<number, [number, number, number, number]>();
+      for (const r of rows) {
+        if (!r.dom || lower(r.h) === lower(r.a)) continue;
+        const lh = Math.exp(c + home.get(r.lg)! + att.get(r.h)! - def.get(r.a)!), la = Math.exp(c + att.get(r.a)! - def.get(r.h)!);
+        const [low, yFor, lFor, yAg, lAg] = lower(r.h) ? [r.h, r.yh, lh, r.ya, la] : [r.a, r.ya, la, r.yh, lh];
+        const L = league.get(low)!, s = sg.get(L) ?? [0, 0, 0, 0];
+        s[0] += r.w * (yFor - lFor); s[1] += r.w * lFor; s[2] -= r.w * (yAg - lAg); s[3] += r.w * lAg;
+        sg.set(L, s);
+      }
+      for (const [L, [ga, ha, gd, hd]] of sg) {
+        const da = ha > 0 ? ga / (ha + 1) : 0, dd = hd > 0 ? gd / (hd + 1) : 0;
+        for (const [id, l] of league) if (l === L && att.has(id)) { att.set(id, att.get(id)! + da); def.set(id, def.get(id)! + dd); }
+        lgAtt.set(L, (lgAtt.get(L) ?? 0) + da); lgDef.set(L, (lgDef.get(L) ?? 0) + dd);
+      }
+    }
   }
   updLeagues();
   return { c, home, att, def, weight, league, lgAtt, lgDef, at: before };
@@ -110,8 +143,11 @@ export function fitRatings(games: Game[], before: string, p: RatingParams = DEFA
 
 /** Buts attendus (avant ajustements de contexte) d'un match. `neutral` : finale sur terrain neutre. */
 export function expectedGoals(R: Ratings, lg: number, h: number, a: number, newcomer: number, neutral = false): [number, number] {
-  // Équipe inconnue : petite équipe du championnat du match (ou moyenne générale en coupe).
-  const att = (id: number) => R.att.get(id) ?? (R.lgAtt.get(lg) ?? 0) - newcomer, def = (id: number) => R.def.get(id) ?? (R.lgDef.get(lg) ?? 0) - newcomer;
+  // Équipe inconnue : petite équipe du championnat du match (ou moyenne générale en coupe) ; en coupe nationale, club
+  // moyen de la division inférieure.
+  const low = DOMESTIC_CUPS[lg] ? lowerOf(lg) : undefined;
+  const att = (id: number) => R.att.get(id) ?? (low && R.lgAtt.has(low) ? R.lgAtt.get(low)! : (R.lgAtt.get(lg) ?? 0) - newcomer);
+  const def = (id: number) => R.def.get(id) ?? (low && R.lgDef.has(low) ? R.lgDef.get(low)! : (R.lgDef.get(lg) ?? 0) - newcomer);
   const hv = neutral ? 0 : R.home.get(lg) ?? 0.2;
   return [Math.exp(R.c + hv + att(h) - def(a)), Math.exp(R.c + att(a) - def(h))];
 }

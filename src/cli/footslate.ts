@@ -3,7 +3,7 @@
 //   node src/cli/footslate.ts <fichier de sortie>
 import { writeFileSync } from 'node:fs';
 import { FD_CODE, fdDate, fdTeamId, loadGames, parseCsv, type Odds } from '../foot/data.ts';
-import { fixtures, LEAGUES } from '../foot/fotmob.ts';
+import { DOMESTIC_CUPS, fixtures, LEAGUES } from '../foot/fotmob.ts';
 import { shown, SHOWN_LEAGUES } from '../foot/picks.ts';
 
 export interface SlateFoot {
@@ -29,11 +29,15 @@ const now = Date.now(), from = now - 36 * 3600e3, to = now + 8 * 864e5;
 const y = new Date().getUTCFullYear(), m = new Date().getUTCMonth();
 const season = m >= 6 ? `${y}/${y + 1}` : `${y - 1}/${y}`;
 const list: SlateFoot[] = [];
+// Clubs de LaLiga et de Premier League cette saison : en coupe nationale, seuls leurs matchs sont affichés.
+const top = new Map<number, Set<number>>();
 for (const lg of SHOWN_LEAGUES) {
-  const fx = await fixtures(lg, season, true);
+  const fx = await fixtures(lg, season, true).catch((e) => { if (!DOMESTIC_CUPS[lg]) throw e; console.log(`coupe ${lg} non relue`, String(e).slice(0, 100)); return undefined; });
+  if (!fx) continue;
+  if (Object.values(DOMESTIC_CUPS).includes(lg)) top.set(lg, new Set(fx.matches.flatMap((f) => [f.home.id, f.away.id])));
   for (const f of fx.matches) {
     const t = Date.parse(f.date);
-    if (f.cancelled || !(t > from && t < to) || !shown(f)) continue;
+    if (f.cancelled || !(t > from && t < to) || !shown(f, DOMESTIC_CUPS[lg] ? top.get(DOMESTIC_CUPS[lg]) ?? new Set() : undefined)) continue;
     const day = f.date.slice(0, 10);
     const od = odds.get(`${f.home.id}|${f.away.id}|${day}`) ?? odds.get(`${f.home.id}|${f.away.id}|${new Date(t - 864e5).toISOString().slice(0, 10)}`) ?? odds.get(`${f.home.id}|${f.away.id}|${new Date(t + 864e5).toISOString().slice(0, 10)}`);
     list.push({

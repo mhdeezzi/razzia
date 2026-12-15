@@ -3,6 +3,7 @@
 // Sert à l'apprentissage des réglages et au contrôle de justesse, sans jamais regarder le futur.
 import { loadCalendar, type Game } from './data.ts';
 import { DEFAULT_RATING, expectedGoals, fitRatings, type RatingParams, type Ratings } from './ratings.ts';
+import { DOMESTIC_CUPS } from './fotmob.ts';
 
 export interface Feat {
   lr: number; // log(valeur du onze aligné / valeur habituelle du onze)
@@ -114,6 +115,9 @@ export function walk(games: Game[], from: string, p: RatingParams = DEFAULT_RATI
       const id = side ? g.away.id : g.home.id;
       last.set(id, g.date);
       if (CUPS.has(g.lg)) lastCup.set(id, g.date);
+      // Coupe nationale : pour un club suivi, le match ne compte que pour le repos (rotations face à un petit club : ni
+      // forme, ni onze habituel, ni style).
+      if (DOMESTIC_CUPS[g.lg] && (R?.league.get(id) ?? 0) < 100_000) continue;
       const v = mvXI(g.sides[side]);
       if (v > 0 && (g.sides[side]?.starters.length ?? 0) >= 11) xiAvg.set(id, xiAvg.has(id) ? 0.85 * xiAvg.get(id)! + 0.15 * v : v);
       if (exp && g.xg) {
@@ -146,6 +150,7 @@ export function walk(games: Game[], from: string, p: RatingParams = DEFAULT_RATI
       const nRed = g.events.filter((e) => e[0] === 'R' && e[2] === side).length;
       reds.set(id, [rd[0] * 0.98 + nRed, rd[1] * 0.98 + 1]);
     }
+    if (DOMESTIC_CUPS[g.lg]) continue;
     for (const [pid, v] of Object.entries(g.players)) {
       const p = age(pl.get(Number(pid)) ?? { min: 0, xgxa: 0, gp: 0, gmin: 0, t: now });
       p.min += v[1]; p.xgxa += v[2] + v[3];
