@@ -30,6 +30,9 @@ function firstPick(s: any, won: (id: string) => boolean, sc: [number, number]): 
 
 const dir = process.argv[2] ?? 'foot';
 const OUTAGE = ['2026-12-01', '2026-12-07'];
+// Journées retirées du bilan à la demande (heure de Paris) : week-end du 12 et 13 décembre 2026.
+const SKIP_DAYS = new Set(['2026-12-12', '2026-12-13']);
+const parisDay = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(iso));
 const y = new Date().getUTCFullYear(), m = new Date().getUTCMonth();
 const season = m >= 6 ? `${y}/${y + 1}` : `${y - 1}/${y}`;
 const score = new Map<string, [number, number]>();
@@ -86,6 +89,7 @@ for (const f of existsSync(join(dir, 'sims')) ? readdirSync(join(dir, 'sims')) :
   if (Date.parse(s.meta.builtAt) > Date.parse(s.start)) continue;
   // Panne FotMob (1er au 6 décembre 2026) : simulations faites sans données à jour ni compositions, pas comptées.
   if (s.start >= OUTAGE[0] && s.start < OUTAGE[1]) continue;
+  if (SKIP_DAYS.has(parisDay(s.start))) continue;
   const won = (id: string) => marketById.get(id)!.win(Math.min(sc[0], 10), Math.min(sc[1], 10));
   rows.push({
     id: s.id, lg: s.lg, start: s.start, home: s.home.name, away: s.away.name, score: sc, tier: s.tier,

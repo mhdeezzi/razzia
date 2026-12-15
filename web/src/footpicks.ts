@@ -10,6 +10,33 @@ import type { FootResult } from './foot.tsx';
 export const WIN_FLIP = 0.6, WIN_RISKY = 0.7;
 export const LDEM_MIN = 0.65;
 export const BIG_FAV_ODDS = 1.25;
+/** Nouveaux paris (matchs à venir seulement, bilans passés inchangés) : « +0,5 but » d'une équipe et, en coupe nationale,
+ * « se qualifie ». */
+export const NEW_BETS_FROM = '2026-12-15T12:00:00Z';
+/** « Équipe +0,5 but » : affiché seulement quand le moteur est confiant (75 % ou plus : sur nos matchs simulés, annoncé
+ * 77 %, réel 79 % ; annoncé 83 %, réel 83 %) et que la cote Razzia vaut au moins 1,20 (au-delà de 83,3 %, trop peu à
+ * gagner). */
+export const SCORE_MIN = 0.75, SCORE_ODDS_MIN = 1.2;
+/** « Se qualifie » (Coupe du Roi, EFL Cup) : à partir de 80 %, tant que la cote reste jouable (1,10). */
+export const QUAL_MIN = 0.8;
+const pois = (l: number, k: number) => { let f = 1; for (let i = 2; i <= k; i++) f *= i; return (Math.exp(-l) * l ** k) / f; };
+/** Chance de qualification sur un match sec : victoire en 90 minutes, ou nul puis prolongation (Coupe du Roi : 30 minutes
+ * au rythme du match) et tirs au but à pile ou face (EFL Cup : tirs au but directement). Rien pour une demi-finale
+ * (aller-retour) ni une finale. */
+export function qualify(r: Pick<FootResult, 'lg' | 'round' | 'final' | 'lambda'>): { side: 'home' | 'away'; p: number } | undefined {
+  if (r.lg !== 138 && r.lg !== 133) return undefined;
+  if (/semi|1\/2|final/i.test(String(r.round ?? '')) && !/16th|1\/8|1\/4|quarter/i.test(String(r.round ?? ''))) return undefined;
+  let et = 0.5;
+  if (r.lg === 138) {
+    const [lh, la] = r.lambda.map((l) => l / 3);
+    let w = 0, d = 0;
+    for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) { const q = pois(lh, i) * pois(la, j); if (i > j) w += q; else if (i === j) d += q; }
+    et = w + d * 0.5;
+  }
+  const h = r.final.h + r.final.d * et;
+  return h >= 0.5 ? { side: 'home', p: h } : { side: 'away', p: 1 - h };
+}
+
 /** Matchs à partir de cette date : règles de la pastille (fiche et bilan). Avant : règles d'avant, bilan inchangé. */
 export const PILL_RULES_FROM = '2026-12-10T12:00:00Z';
 /** Pastille verte (Razzia assuré ou normal) : le programme affiche la victoire du favori. */
@@ -109,6 +136,19 @@ export function footCategories(input: FootResult, deco: FootDeco = {}): Category
   ];
   // LDEM (les deux équipes marquent) : seulement à plus de 65 %.
   if ((P.btts ?? 0) > LDEM_MIN) cats.push({ id: 'btts', label: 'LDEM', items: list(['btts']) });
+  if (r.start >= NEW_BETS_FROM) {
+    // « Équipe +0,5 but » : celle qui a le plus de chances de marquer, dans la fenêtre « confiant et cote d'au moins 1,20 ».
+    const sid = (['h05', 'a05'] as const).filter((id) => (P[id] ?? 0) >= SCORE_MIN && (P[id] ?? 1) <= 1 / SCORE_ODDS_MIN + 1e-9).sort((a, b) => P[b] - P[a])[0];
+    const it = sid && item(sid);
+    if (it) cats.push({ id: 'scores', label: '+0,5 but', keep: true, items: [{ ...it, title: `${sid === 'h05' ? r.home.name : r.away.name} +0,5 but` }] });
+    // Coupe : « se qualifie » (jamais en tête : le bilan ne connaît que le score des 90 minutes).
+    const q = qualify(r);
+    if (q && q.p >= QUAL_MIN) {
+      let out: Outcome = { id: `qual-${q.side}`, title: `${q.side === 'home' ? r.home.name : r.away.name} se qualifie`, p: q.p, fair: 1 / q.p, text: 'Victoire dans le temps réglementaire, ou après prolongation et tirs au but.' };
+      if (deco.item) out = deco.item(q.side === 'home' ? '1' : '2', out);
+      cats.push({ id: 'qual', label: 'Qualification', keep: true, notFirst: true, items: [out] });
+    }
+  }
   // Pronostic Razzia (celui du grand cercle) : toujours le premier onglet, jamais masqué même sous 1,20, et c'est lui qui
   // compte au bilan. Avant, il pouvait disparaître (cote juste 1,19) et le bilan comptait le combiné risqué.
   if (r.pick && !flipHandicap && !(green && isDouble(r.pick.id))) {
