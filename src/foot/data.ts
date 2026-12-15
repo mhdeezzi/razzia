@@ -2,7 +2,7 @@
 // reliées par date et score (les noms d'équipes diffèrent d'une source à l'autre : « Paris Saint-Germain » / « Paris SG »).
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { FOOT_DIR, LEAGUES, type MatchRec } from './fotmob.ts';
+import { DOMESTIC_CUPS, FOOT_DIR, LEAGUES, type MatchRec } from './fotmob.ts';
 
 export interface Odds { h: number; d: number; a: number; over25?: number; under25?: number; src: string }
 export interface Game extends MatchRec { odds?: Odds; closing?: Odds; key: string; fdScore?: [number, number]; fdDate?: string }
@@ -73,6 +73,17 @@ export function loadGames(): Game[] {
     const gl = g.events.filter((e) => e[0] !== 'R');
     return gl.filter((e) => e[2] === 0).length === g.score[0] && gl.filter((e) => e[2] === 1).length === g.score[1];
   });
+  // Coupes nationales sans fiche détaillée (FotMob bloqué, ou match jamais relu) : le score du calendrier suffit pour
+  // noter les petits clubs (src/foot/ratings.ts). Prolongations écartées (score après 120 minutes).
+  const have = new Set(games.map((g) => g.id));
+  const fx = join(FOOT_DIR, 'fixtures');
+  for (const fn of existsSync(fx) ? readdirSync(fx) : []) {
+    const lg = Number(fn.split('_')[0]);
+    if (!DOMESTIC_CUPS[lg]) continue;
+    for (const m of JSON.parse(readFileSync(join(fx, fn), 'utf8')).matches ?? [])
+      if (m.finished && !m.cancelled && m.score && !m.et && !have.has(m.id))
+        games.push({ id: m.id, key: m.id, lg, season: m.season, date: m.date, round: m.round, home: m.home, away: m.away, score: m.score, stats: {}, shots: [], events: [], sides: [{ starters: [], subs: [], unavailable: [] }, { starters: [], subs: [], unavailable: [] }], players: {} } as unknown as Game);
+  }
   games.sort((a, b) => a.date.localeCompare(b.date));
   for (const g of games) g.key = g.id;
   // Correspondance des noms : chaque nom football-data est rattaché au nom FotMob avec lequel il partage le plus de
