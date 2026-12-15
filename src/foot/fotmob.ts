@@ -55,7 +55,12 @@ export const lowerOf = (cup: number) => 100_000 + cup;
 export const CALENDAR_CUPS = [132, 133, 138, 141, 209, 134, 10216]; // FA Cup, EFL Cup, Copa del Rey, Coppa Italia, DFB Pokal, Coupe de France, Conference League
 
 let last = 0;
+/** FotMob a demandé une vérification anti-robot (« TURNSTILE », depuis le 15 décembre 2026) : inutile d'insister, les
+ * appels suivants échouent tout de suite et chacun se rabat sur ses données en cache. */
+let blocked = false;
+export const fotmobBlocked = () => blocked;
 async function getJson(url: string): Promise<any> {
+  if (blocked) throw new Error(`FotMob bloqué (vérification anti-robot) ${url}`);
   for (let attempt = 0; ; attempt++) {
     const wait = Math.max(0, last + 250 - Date.now());
     last = Date.now() + wait;
@@ -64,6 +69,7 @@ async function getJson(url: string): Promise<any> {
       const r = await fotmobFetch(url, 30_000);
       if (r.ok) return await r.json();
       if (r.status === 404) return undefined;
+      if (r.status === 403 && /TURNSTILE/i.test(await r.clone().text().catch(() => ''))) { blocked = true; throw new Error(`FotMob bloqué (vérification anti-robot) ${url}`); }
       if (attempt >= 4) throw new Error(`FotMob ${r.status} ${url}`);
     } catch (e) {
       if (attempt >= 4) throw e;
@@ -82,7 +88,13 @@ export async function fixtures(lg: number, season: string, fresh = false): Promi
   mkdirSync(dir, { recursive: true });
   const file = join(dir, `${lg}_${season.replace('/', '-')}.json`);
   if (!fresh && existsSync(file)) return JSON.parse(readFileSync(file, 'utf8'));
-  const d = await getJson(`https://www.fotmob.com/api/data/leagues?id=${lg}&season=${encodeURIComponent(season)}`);
+  // FotMob injoignable ou bloqué : dernier calendrier relu (dates et affiches bougent rarement ; les scores viennent
+  // d'ESPN et de Flashscore).
+  const d = await getJson(`https://www.fotmob.com/api/data/leagues?id=${lg}&season=${encodeURIComponent(season)}`).catch((e) => {
+    if (existsSync(file)) { console.error(`calendrier ${lg} ${season} : copie locale (${(e as Error).message.slice(0, 80)})`); return null; }
+    throw e;
+  });
+  if (d === null) return JSON.parse(readFileSync(file, 'utf8'));
   const all: any[] = d?.fixtures?.allMatches ?? [];
   const out = {
     seasons: d?.allAvailableSeasons ?? [],
