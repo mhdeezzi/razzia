@@ -116,8 +116,11 @@ let programmeAt = 0;
 let programmeLast: Programme | undefined;
 /** Dernier programme reçu, pour afficher la page tout de suite au retour (il est relu en arrière-plan). */
 export const programmeCached = () => programmeLast;
-export function loadProgramme(): Promise<Programme> {
-  if (programme && Date.now() - programmeAt > 5 * 60_000) programme = undefined;
+/** Matchs en cours, ou qui auraient dû commencer : le programme doit alors suivre les scores. */
+export const programmeLive = (p?: Programme) => !!p?.games.some((g) => g.state === 'in' || (g.state === 'pre' && Date.parse(g.start) < Date.now() && Date.now() - Date.parse(g.start) < 6 * 3600_000));
+export function loadProgramme(fresh = false): Promise<Programme> {
+  // Pendant les matchs, 15 s au plus ; sinon 5 minutes.
+  if (programme && (fresh || Date.now() - programmeAt > (programmeLive(programmeLast) ? 15_000 : 5 * 60_000))) programme = undefined;
   if (!programme) {
     programmeAt = Date.now();
     // Hier compris (comme le foot et le tennis) : la veille, aujourd'hui et les six jours suivants, heure de New York.

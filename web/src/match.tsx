@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ArrowLeft, ArrowSquareOut, Basketball, Check, Clock, FirstAidKit, MapPin, WarningCircle } from '@phosphor-icons/react';
 import {
-  dayLong, line, listSims, loadProgramme, odds, pending, simKey, simStatus, startSim, nbaPair, teamColor, timeLocal,
+  dayLong, line, listSims, loadProgramme, programmeLive, odds, pending, simKey, simStatus, startSim, nbaPair, teamColor, timeLocal,
   type Game, type Injury, type Programme, type SimState,
 } from './data.ts';
 import { Results } from './results.tsx';
@@ -22,6 +22,13 @@ export function MatchPage({ date, away, home }: { date: string; away: string; ho
   useEffect(() => {
     loadProgramme().then(setProg, (e: Error) => setError(e.message));
   }, []);
+  // Match en cours : score et quart-temps relus toutes les 20 s.
+  const live = programmeLive(prog);
+  useEffect(() => {
+    if (!live) return;
+    const t = window.setInterval(() => { if (!document.hidden) loadProgramme(true).then(setProg, () => undefined); }, 20_000);
+    return () => window.clearInterval(t);
+  }, [live]);
   const baseGame = prog?.games.find((x) => x.date === date && x.away.tri === away && x.home.tri === home);
   const prices = usePrices('nba', baseGame ? [nbaTarget(baseGame)] : [], 5000);
   const g = baseGame && withNbaPrices(baseGame, prices.get(baseGame.id));

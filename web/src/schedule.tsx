@@ -1,7 +1,7 @@
 // Programme : les matchs des 7 prochains jours (heure de New York), en liste ou en grille, filtrés par statut.
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { CaretRight, Check, Fire, FirstAid, ListBullets, SquaresFour, TrendDown, TrendUp, WarningCircle, X } from '@phosphor-icons/react';
-import { dayLong, isToday, listSims, loadProgramme, programmeCached, simsCached, matchPath, odds, pct0, simKey, timeLocal, type Game, type Programme, type SimEntry } from './data.ts';
+import { dayLong, isToday, listSims, loadProgramme, programmeCached, programmeLive, simsCached, matchPath, odds, pct0, simKey, timeLocal, type Game, type Programme, type SimEntry } from './data.ts';
 import { dismissBatch, isRunning, startBatch, useBatch, type Batch, type ItemState } from './batch.ts';
 import { Empty, Link, PageHero, ProgressLine, Segmented, TeamMark, useEntryState } from './ui.tsx';
 import { pillTier } from './picks.ts';
@@ -39,6 +39,15 @@ export function SchedulePage({ day }: { day: string | null }) {
     loadProgramme().then(setProg, (e: Error) => setError(e.message));
     listSims(true).then(setSims);
   }, []);
+  // Soirée en cours : scores, quart-temps et fins de match relus toutes les 20 s (et au retour sur l'onglet).
+  const live = programmeLive(baseProg);
+  useEffect(() => {
+    if (!live) return;
+    const tick = () => { if (!document.hidden) loadProgramme(true).then(setProg, () => undefined); };
+    const t = window.setInterval(tick, 20_000);
+    document.addEventListener('visibilitychange', tick);
+    return () => { window.clearInterval(t); document.removeEventListener('visibilitychange', tick); };
+  }, [live]);
   // Chaque match publié par la soirée en cours rafraîchit les pastilles ; une seconde lecture passe après le cache du CDN.
   const published = batch?.items.filter((i) => i.state === 'done').length ?? 0;
   useEffect(() => {
