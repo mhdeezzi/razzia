@@ -127,7 +127,9 @@ export async function GET(request: Request): Promise<Response> {
     }
     return Response.json(
       { generatedAt: new Date().toISOString(), dates, games, injuries },
-      { headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=1800' } },
+      // Match en cours (ou qui devrait avoir commencé) : scores relus toutes les 15 s, jamais de vieille copie servie
+      // pendant la soirée ; sinon 5 minutes.
+      { headers: { 'Cache-Control': games.some((g: any) => g.state === 'in' || (g.state === 'pre' && Date.parse(g.start) < Date.now() + 5 * 60_000 && Date.now() - Date.parse(g.start) < 6 * 3600_000)) ? 'public, s-maxage=15, stale-while-revalidate=15' : 'public, s-maxage=300, stale-while-revalidate=1800' } },
     );
   } catch (e) {
     return Response.json({ error: (e as Error).message }, { status: 502 });
