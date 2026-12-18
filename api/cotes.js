@@ -723,10 +723,22 @@ function selectBook(books, phase, now = Date.now(), preferred = "betclic_fr") {
 }
 function withReference(game, now = Date.now(), preferred = "betclic_fr") {
   const phase = game.state === "pre" ? "prematch" : "live";
-  const pin = game.books.find((b) => /^pinnacle(?:\s|$)/i.test(b.title) && b.phase === phase && b.markets.some((m) => m.kind === "win" && freshMarket(m, now)));
-  const sum = pin?.home && pin.away ? 1 / pin.home + 1 / pin.away + (pin.draw ? 1 / pin.draw : 0) : 0;
+  const live = (b) => b.phase === phase && b.markets.some((m) => m.kind === "win" && freshMarket(m, now));
+  const noVig = (b) => {
+    const sum = 1 / b.home + 1 / b.away + (b.draw ? 1 / b.draw : 0);
+    return { home: 1 / b.home / sum, away: 1 / b.away / sum };
+  };
+  const pin = game.books.find((b) => /^pinnacle(?:\s|$)/i.test(b.title) && live(b) && b.home && b.away);
+  const others = pin ? [] : game.books.filter((b) => live(b) && b.home && b.away && (game.sport !== "foot" || b.draw)).map(noVig);
+  const ref = pin ? noVig(pin) : others.length >= 2 ? { home: others.reduce((a, r) => a + r.home, 0) / others.length, away: others.reduce((a, r) => a + r.away, 0) / others.length } : void 0;
   const selected = selectBook(game.books, phase, now, preferred);
-  return { ...game, selected: selected?.key, selection: selected && { preferred, bookmaker: bookmakerKey(selected), source: selected.source, reason: bookmakerKey(selected) === preferred ? "preferred" : "fallback" }, ref: sum && pin ? { home: 1 / pin.home / sum, away: 1 / pin.away / sum } : void 0 };
+  return {
+    ...game,
+    selected: selected?.key,
+    selection: selected && { preferred, bookmaker: bookmakerKey(selected), source: selected.source, reason: bookmakerKey(selected) === preferred ? "preferred" : "fallback" },
+    ref,
+    ...ref ? { refSource: pin ? "pinnacle" : "consensus", ...pin ? {} : { refBooks: others.length } } : {}
+  };
 }
 
 // src/odds/flashscore-provider.ts
@@ -976,11 +988,21 @@ function oddsApi(options = {}) {
     if (request.method === "GET" && s !== "nba" && !id) return bad("Envoyer les matchs \xE0 rafra\xEEchir avec POST, ou un identifiant Flashscore avec GET");
     if (targets?.length === 0) return Response.json({ games: [], at: new Date(now()).toISOString(), refreshAfterMs: 5e3, errors: {} }, { headers });
     const errors = {};
-    const [base, source] = await Promise.allSettled([s === "nba" ? readExisting(request) : Promise.resolve({ games: [] }), flashscore.board(s)]);
-    const legacy = base.status === "fulfilled" ? base.value : { games: [], error: "Fournisseur existant indisponible" };
-    if ("error" in legacy && legacy.error) errors["the-odds-api"] = legacy.error;
+    const [source] = await Promise.allSettled([flashscore.board(s)]);
     if (source.status === "rejected") errors.flashscore = "Cotes Flashscore indisponibles";
+    let legacy = { games: [] }, legacyRead = false;
+    const loadLegacy = async () => {
+      if (s !== "nba" || legacyRead) return;
+      legacyRead = true;
+      try {
+        legacy = await readExisting(request);
+      } catch {
+        legacy = { games: [], error: "Fournisseur existant indisponible" };
+      }
+      if (legacy.error) errors["the-odds-api"] = legacy.error;
+    };
     if (!targets) {
+      if (source.status === "rejected") await loadLegacy();
       const matches = source.status === "fulfilled" ? source.value.matches.filter((m) => id ? m.id === id : m.state === "pre" || m.state === "in") : [];
       if (id && source.status === "fulfilled" && !matches.length) {
         const future = await Promise.allSettled(Array.from({ length: 7 }, (_, i) => flashscore.board(s, i + 1)));
@@ -1000,15 +1022,18 @@ function oddsApi(options = {}) {
         errors.flashscore = "Lecture des cotes Flashscore indisponible";
       }
     }
+    const phaseOf = (g) => g.state === "pre" ? "prematch" : "live";
+    const covered = (g) => g.books.some((b) => b.phase === phaseOf(g) && align(b, false, now()).markets.some((m) => m.kind === "win"));
+    if (fresh.some((g) => g.state !== "post" && !covered(g))) await loadLegacy();
     const games = fresh.map((game) => {
-      if (game.state === "post") return { ...game, books: [], selected: void 0, selection: void 0, ref: void 0 };
-      const candidates = legacy.games.filter((b2) => order2(game, b2, s) !== void 0 && Math.abs(Date.parse(game.start) - Date.parse(b2.start)) < 18 * 36e5);
+      if (game.state === "post") return { ...game, books: [], selected: void 0, selection: void 0, ref: void 0, refSource: void 0, refBooks: void 0 };
+      const candidates = covered(game) ? [] : legacy.games.filter((b2) => order2(game, b2, s) !== void 0 && Math.abs(Date.parse(game.start) - Date.parse(b2.start)) < 18 * 36e5);
       const b = candidates.length === 1 ? candidates[0] : void 0;
       const books = [...b ? b.books.map((book) => align(book, order2(game, b, s), now())) : [], ...game.books.map((book) => align(book, false, now()))].filter((b2) => b2.markets.length && b2.phase === (game.state === "pre" ? "prematch" : "live"));
       return withReference({ ...game, books }, now(), preferred);
     });
     const status = !games.some((g) => g.books.length) && source.status === "rejected" && !legacy.games.length ? 503 : 200;
-    return Response.json({ games, at: new Date(now()).toISOString(), refreshAfterMs: 5e3, errors, ..."creditsLeft" in legacy ? { creditsLeft: legacy.creditsLeft } : {}, ...status !== 200 ? { error: "Fournisseurs de cotes indisponibles" } : {} }, { status, headers });
+    return Response.json({ games, at: new Date(now()).toISOString(), refreshAfterMs: 5e3, errors, ...legacy.creditsLeft != null ? { creditsLeft: legacy.creditsLeft } : {}, ...status !== 200 ? { error: "Fournisseurs de cotes indisponibles" } : {} }, { status, headers });
   };
 }
 var handler = oddsApi();

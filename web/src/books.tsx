@@ -22,6 +22,8 @@ interface BookGame {
   start: string;
   state?: 'pre' | 'in' | 'post';
   ref?: { home: number; away: number };
+  refSource?: 'pinnacle' | 'consensus';
+  refBooks?: number;
   books: BookRow[];
 }
 interface Cotes {
@@ -71,7 +73,7 @@ export function BookOdds({ g, current }: { g: Game; current?: OddsGame }) {
     const v = ev(b[side], ref?.[side]);
     const r = pRazzia != null ? ev(b[side], side === 'home' ? pRazzia : 1 - pRazzia) : undefined;
     return (
-      <td className={`mono${b[side] === best(side) ? ' strong' : ''}`} title={`Valeur contre Pinnacle : ${v != null ? pct(v) : '-'}${r != null ? ` ; contre Razzia : ${pct(r)}` : ''}`}>
+      <td className={`mono${b[side] === best(side) ? ' strong' : ''}`} title={`Valeur contre ${bg?.refSource === 'consensus' ? 'le marché' : 'Pinnacle'} : ${v != null ? pct(v) : '-'}${r != null ? ` ; contre Razzia : ${pct(r)}` : ''}`}>
         {dec(b[side])}
         {v != null && <span className={`ev ${v > 0 ? 'pos' : 'neg'}`}>{v > 0 ? '+' : ''}{(v * 100).toFixed(1).replace('.', ',')} %</span>}
       </td>
@@ -118,8 +120,8 @@ export function BookOdds({ g, current }: { g: Game; current?: OddsGame }) {
             </table>
             <p className="muted small books-note">
               {ref
-                ? `Référence Pinnacle sans marge : ${g.away.tri} ${pct(ref.away)}, ${g.home.tri} ${pct(ref.home)}. En vert, la cote paie plus que ce risque.`
-                : 'Pas de cote Pinnacle de référence pour ce match.'}
+                ? `${bg?.refSource === 'consensus' ? `Référence marché sans marge (moyenne de ${bg.refBooks} bookmakers)` : 'Référence Pinnacle sans marge'} : ${g.away.tri} ${pct(ref.away)}, ${g.home.tri} ${pct(ref.home)}. En vert, la cote paie plus que ce risque.`
+                : 'Pas de cote de référence pour ce match.'}
               {pRazzia != null ? ` Razzia : ${g.home.tri} ${pct(pRazzia)} (survol d'une cote pour sa valeur selon Razzia).` : ''}
             </p>
           </>

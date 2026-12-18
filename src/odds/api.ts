@@ -1,7 +1,7 @@
 import { SPORTS, type Sport } from '../live/flashscore.ts';
 import { sameParticipant } from '../live/sources/matching.ts';
 import { FlashscoreOddsProvider } from './flashscore-provider.ts';
-import { TheOddsProvider } from './the-odds-provider.ts';
+import { TheOddsProvider, type OddsApiRead } from './the-odds-provider.ts';
 import { flattenBook, freshMarket, withReference, type BookPrice, type OddsGame, type OddsTarget } from './prices.ts';
 
 const headers = { 'Cache-Control': 'no-store' };
@@ -62,11 +62,19 @@ export function oddsApi(options: { flashscore?: FlashscoreOddsProvider; existing
     if (request.method === 'GET' && s !== 'nba' && !id) return bad('Envoyer les matchs à rafraîchir avec POST, ou un identifiant Flashscore avec GET');
     if (targets?.length === 0) return Response.json({ games: [], at: new Date(now()).toISOString(), refreshAfterMs: 5000, errors: {} }, { headers });
     const errors: Record<string, string> = {};
-    const [base, source] = await Promise.allSettled([s === 'nba' ? readExisting(request) : Promise.resolve({ games: [] as OddsGame[] }), flashscore.board(s)]);
-    const legacy = base.status === 'fulfilled' ? base.value : { games: [], error: 'Fournisseur existant indisponible' };
-    if ('error' in legacy && legacy.error) errors['the-odds-api'] = legacy.error;
+    // Flashscore d'abord. The Odds API (NBA, crédits payants) ne sert que de secours : Flashscore en panne, ou match
+    // sans cote Flashscore utilisable ; il ne complète alors que ces matchs-là.
+    const [source] = await Promise.allSettled([flashscore.board(s)]);
     if (source.status === 'rejected') errors.flashscore = 'Cotes Flashscore indisponibles';
+    let legacy: OddsApiRead = { games: [] }, legacyRead = false;
+    const loadLegacy = async () => {
+      if (s !== 'nba' || legacyRead) return;
+      legacyRead = true;
+      try { legacy = await readExisting(request); } catch { legacy = { games: [], error: 'Fournisseur existant indisponible' }; }
+      if (legacy.error) errors['the-odds-api'] = legacy.error;
+    };
     if (!targets) {
+      if (source.status === 'rejected') await loadLegacy();
       const matches = source.status === 'fulfilled' ? source.value.matches.filter((m) => id ? m.id === id : m.state === 'pre' || m.state === 'in') : [];
       if (id && source.status === 'fulfilled' && !matches.length) {
         const future = await Promise.allSettled(Array.from({ length: 7 }, (_, i) => flashscore.board(s, i + 1)));
@@ -81,15 +89,18 @@ export function oddsApi(options: { flashscore?: FlashscoreOddsProvider; existing
       try { fresh = await flashscore.read(s, targets, source.value); }
       catch { errors.flashscore = 'Lecture des cotes Flashscore indisponible'; }
     }
+    const phaseOf = (g: OddsGame) => (g.state === 'pre' ? 'prematch' : 'live');
+    const covered = (g: OddsGame) => g.books.some((b) => b.phase === phaseOf(g) && align(b, false, now()).markets.some((m) => m.kind === 'win'));
+    if (fresh.some((g) => g.state !== 'post' && !covered(g))) await loadLegacy();
     const games = fresh.map((game) => {
-      if (game.state === 'post') return { ...game, books: [], selected: undefined, selection: undefined, ref: undefined };
-      const candidates = legacy.games.filter((b) => order(game, b, s) !== undefined && Math.abs(Date.parse(game.start) - Date.parse(b.start)) < 18 * 3600_000);
+      if (game.state === 'post') return { ...game, books: [], selected: undefined, selection: undefined, ref: undefined, refSource: undefined, refBooks: undefined };
+      const candidates = covered(game) ? [] : legacy.games.filter((b) => order(game, b, s) !== undefined && Math.abs(Date.parse(game.start) - Date.parse(b.start)) < 18 * 3600_000);
       const b = candidates.length === 1 ? candidates[0] : undefined;
       const books = [...(b ? b.books.map((book) => align(book, order(game, b, s)!, now())) : []), ...game.books.map((book) => align(book, false, now()))].filter((b) => b.markets.length && b.phase === (game.state === 'pre' ? 'prematch' : 'live'));
       return withReference({ ...game, books }, now(), preferred);
     });
     const status = !games.some((g) => g.books.length) && source.status === 'rejected' && !legacy.games.length ? 503 : 200;
-    return Response.json({ games, at: new Date(now()).toISOString(), refreshAfterMs: 5000, errors, ...('creditsLeft' in legacy ? { creditsLeft: legacy.creditsLeft } : {}), ...(status !== 200 ? { error: 'Fournisseurs de cotes indisponibles' } : {}) }, { status, headers });
+    return Response.json({ games, at: new Date(now()).toISOString(), refreshAfterMs: 5000, errors, ...(legacy.creditsLeft != null ? { creditsLeft: legacy.creditsLeft } : {}), ...(status !== 200 ? { error: 'Fournisseurs de cotes indisponibles' } : {}) }, { status, headers });
   };
 }
 
