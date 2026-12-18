@@ -17,15 +17,16 @@ export const NEW_BETS_FROM = '2026-12-15T12:00:00Z';
  * 77 %, réel 79 % ; annoncé 83 %, réel 83 %) et que la cote Razzia vaut au moins 1,20 (au-delà de 83,3 %, trop peu à
  * gagner). */
 export const SCORE_MIN = 0.75, SCORE_ODDS_MIN = 1.2;
-/** « Se qualifie » (Coupe du Roi, EFL Cup) : à partir de 80 %, tant que la cote reste jouable (1,10). */
+/** « Se qualifie » (Coupe du Roi, EFL Cup, Coupe de France) : à partir de 80 %, tant que la cote reste jouable (1,10). */
 export const QUAL_MIN = 0.8;
 const pois = (l: number, k: number) => { let f = 1; for (let i = 2; i <= k; i++) f *= i; return (Math.exp(-l) * l ** k) / f; };
 /** Chance de qualification sur un match sec : victoire en 90 minutes, ou nul puis prolongation (Coupe du Roi : 30 minutes
- * au rythme du match) et tirs au but à pile ou face (EFL Cup : tirs au but directement). Rien pour une demi-finale
- * (aller-retour) ni une finale. */
+ * au rythme du match) et tirs au but à pile ou face (EFL Cup et Coupe de France : tirs au but directement). Rien pour
+ * une finale, ni pour une demi-finale en aller-retour (Coupe du Roi, EFL Cup ; en Coupe de France, match sec). */
 export function qualify(r: Pick<FootResult, 'lg' | 'round' | 'final' | 'lambda'>): { side: 'home' | 'away'; p: number } | undefined {
-  if (r.lg !== 138 && r.lg !== 133) return undefined;
-  if (/semi|1\/2|final/i.test(String(r.round ?? '')) && !/16th|1\/8|1\/4|quarter/i.test(String(r.round ?? ''))) return undefined;
+  if (r.lg !== 138 && r.lg !== 133 && r.lg !== 134) return undefined;
+  const round = String(r.round ?? '');
+  if (r.lg === 134 ? round === 'final' : /semi|1\/2|final/i.test(round) && !/16th|1\/8|1\/4|quarter/i.test(round)) return undefined;
   let et = 0.5;
   if (r.lg === 138) {
     const [lh, la] = r.lambda.map((l) => l / 3);

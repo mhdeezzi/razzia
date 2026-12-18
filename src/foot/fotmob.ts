@@ -9,7 +9,7 @@ export const FOOT_DIR = join(import.meta.dirname, '..', '..', 'data', 'cache', '
 
 /** Compétitions suivies. `main` : les 5 grands championnats et les coupes d'Europe ; les autres servent à noter les
  * clubs qu'on retrouve en Ligue des Champions (Benfica, PSV, Celtic…). */
-export const LEAGUES: Array<{ id: number; key: string; name: string; main: boolean; cup?: boolean; since?: number }> = [
+export const LEAGUES: Array<{ id: number; key: string; name: string; main: boolean; cup?: boolean; since?: number; scoresOnly?: boolean }> = [
   { id: 47, key: 'ENG', name: 'Premier League', main: true },
   { id: 87, key: 'ESP', name: 'LaLiga', main: true },
   { id: 55, key: 'ITA', name: 'Serie A', main: true },
@@ -20,6 +20,9 @@ export const LEAGUES: Array<{ id: number; key: string; name: string; main: boole
   // Coupes nationales affichées : seulement les matchs d'un club du championnat de l'élite (src/foot/picks.ts).
   { id: 138, key: 'CDR', name: 'Coupe du Roi', main: true, cup: true },
   { id: 133, key: 'EFL', name: 'EFL Cup', main: true, cup: true },
+  // Coupe de France : affichée à partir des 16es de finale ; score seul suffit (fiches détaillées pas relues : des
+  // centaines de matchs amateurs par saison).
+  { id: 134, key: 'CDF', name: 'Coupe de France', main: true, cup: true, scoresOnly: true },
   { id: 57, key: 'NED', name: 'Eredivisie', main: false },
   { id: 61, key: 'POR', name: 'Liga Portugal', main: false },
   { id: 40, key: 'BEL', name: 'Pro League', main: false },
@@ -45,14 +48,14 @@ export const LEAGUES: Array<{ id: number; key: string; name: string; main: boole
 
 /** Coupes nationales suivies match par match, et le championnat d'élite de leur pays. Leurs petits clubs (2e division et
  * en dessous, absents des données) forment ensemble une « division inférieure » notée sur leurs matchs de coupe. */
-export const DOMESTIC_CUPS: Record<number, number> = { 138: 87, 133: 47 };
+export const DOMESTIC_CUPS: Record<number, number> = { 138: 87, 133: 47, 134: 53 };
 /** Coupes (européennes et nationales) : pas un championnat, l'équipe n'y est pas rattachée. */
 export const CUP_IDS = new Set([42, 73, ...Object.keys(DOMESTIC_CUPS).map(Number)]);
 /** Championnat fictif des petits clubs d'une coupe nationale. */
 export const lowerOf = (cup: number) => 100_000 + cup;
 
 /** Coupes dont on ne garde que le calendrier (dates des matchs, pour les jours de repos et l'enchaînement des matchs). */
-export const CALENDAR_CUPS = [132, 133, 138, 141, 209, 134, 10216]; // FA Cup, EFL Cup, Copa del Rey, Coppa Italia, DFB Pokal, Coupe de France, Conference League
+export const CALENDAR_CUPS = [132, 141, 209, 10216]; // FA Cup, Coppa Italia, DFB Pokal, Conference League
 
 let last = 0;
 /** FotMob a demandé une vérification anti-robot (« TURNSTILE », depuis le 15 décembre 2026) : inutile d'insister, les
