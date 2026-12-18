@@ -423,3 +423,9 @@ export async function POST(request: Request): Promise<Response> {
     return bad((e as Error).message, 502);
   }
 }
+
+/** HEAD : même réponse que GET sans le contenu (services de surveillance comme UptimeRobot, qui lisent seulement le code). */
+export async function HEAD(request: Request): Promise<Response> {
+  const r = await GET(request);
+  return new Response(null, { status: r.status, headers: r.headers });
+}
