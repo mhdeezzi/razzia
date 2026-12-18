@@ -170,7 +170,8 @@ test('API /live : tennis dans le moteur, foot/NBA dans more, cotes optionnelles 
       { order: 2, athlete: { displayName: 'Omar Jasika' }, linescores: [{ value: 6 }, { value: 1 }] },
     ] }] }] }] });
     if (u.pathname.includes('/basketball/nba/summary')) return json({ header: { competitions: [{ date: '2026-11-11T01:00:00Z', status: { period: 3, displayClock: '10:00', type: { state: 'in' } }, competitors: [{ homeAway: 'home', team: { abbreviation: 'LAL' }, score: '62' }, { homeAway: 'away', team: { abbreviation: 'GS' }, score: '60' }] }] } });
-    if (u.hostname === 'www.fotmob.com') return json({ header: { teams: [{ id: 1, name: 'Paris Saint-Germain' }, { id: 2, name: 'Nantes' }], status: { started: true, liveTime: { short: '30' } } }, content: { matchFacts: { events: { events: [{ type: 'Goal', isHome: true, time: 10 }] } } } });
+    // FotMob : page publique du match, données dans __NEXT_DATA__ (l'API exige une vérification Cloudflare).
+    if (u.hostname === 'www.fotmob.com') return new Response(`<html><script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: { header: { teams: [{ id: 1, name: 'Paris Saint-Germain' }, { id: 2, name: 'Nantes' }], status: { started: true, liveTime: { short: '30' } } }, content: { matchFacts: { events: { events: [{ type: 'Goal', isHome: true, time: 10 }] } } } } } })}</script></html>`, { headers: { 'content-type': 'text/html' } });
     throw new Error('Unexpected primary URL: ' + u);
   };
   SOURCES.splice(0, SOURCES.length, source);

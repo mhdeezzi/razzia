@@ -226,7 +226,9 @@ export async function GET(request: Request): Promise<Response> {
         const listed = close.filter((m) => espnStart.has(pk(m)));
         if (listed.length >= 1 && listed.length < close.length) for (const m of close) if (!listed.includes(m)) drop.add(m);
       }
-      const shown = matches.filter((m) => !drop.has(m) && !HIDDEN.has(pk(m)));
+      // Next Gen ATP Finals : sets courts (4 jeux, 3 sets gagnants), format que le moteur ne simule pas ; pas affichés.
+      const shortSets = (m: any) => /next\s*gen/i.test(String(m.league ?? ''));
+      const shown = matches.filter((m) => !drop.has(m) && !HIDDEN.has(pk(m)) && !shortSets(m));
       return Response.json({ matches: shown, sims: s.ok ? await s.json() : [], players: p.ok ? await p.json() : {} }, { headers: { 'Cache-Control': 'public, s-maxage=60' } });
     }
     if (q.get('bilan')) {

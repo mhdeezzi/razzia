@@ -56,6 +56,9 @@ async function simMatch(id: string, day: string) {
 
   // Tournoi : « ATP Brussels - SF » -> Brussels, demi-finale ; surface et format d'après TennisMyLife.
   const [lname, roundRaw = ''] = String(fiche.league).replace(/^ATP\s+/, '').split(' - ');
+  // Next Gen ATP Finals : sets courts (4 jeux, 3 sets gagnants). Le moteur ne joue que des sets à 6 jeux : pas de
+  // simulation plutôt qu'une simulation fausse (« au moins un set » n'y a pas le même sens).
+  if (/next\s*gen/i.test(String(fiche.league))) throw new Error('Next Gen ATP Finals : format en sets courts non simulé');
   const tname = SLAM[lname] ?? lname;
   const same = (m: Match) => nameKey(m.tourney).includes(nameKey(tname)) || nameKey(tname).includes(nameKey(m.tourney));
   // Les cotes ne couvrent que le circuit principal : son tournoi d'abord, un Challenger du même nom seulement à défaut.

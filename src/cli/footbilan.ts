@@ -47,15 +47,6 @@ for (const lg of SHOWN_LEAGUES) {
   const fx = await fixtures(lg, season, true).catch((e) => { failed++; console.error(`calendrier ${lg} illisible : ${(e as Error).message}`); return undefined; });
   for (const f of fx?.matches ?? []) if (f.finished && !f.cancelled && f.score) { score.set(f.id, f.score); if (f.et) extra.add(f.id); }
 }
-// Coupe allée en prolongation : les paris se jouent sur 90 minutes. Score relu dans le détail du match (buts jusqu'à la
-// 90e, arrêts de jeu compris) ; ESPN ne donne que le score final, il n'est pas consulté pour ces matchs.
-const simIds = new Set((existsSync(join(dir, 'sims')) ? readdirSync(join(dir, 'sims')) : []).map((f) => f.replace(/\.json$/, '')));
-for (const id of extra) {
-  if (!simIds.has(id)) continue;
-  const old = prev.rows?.find((r: any) => r.id === id && r.reg);
-  const reg = old ? old.score as [number, number] : await regulationScore(id);
-  if (reg) score.set(id, reg); else score.delete(id);
-}
 // Deuxième source, indépendante : ESPN (src/foot/scores.ts). Un score n'est compté que si les sources disponibles sont
 // d'accord : FotMob et ESPN différents, le match attend (jamais de bilan faux) ; FotMob muet, ESPN suffit.
 const sources = new ScoreSources();
@@ -67,8 +58,18 @@ for (const f of existsSync(join(dir, 'sims')) ? readdirSync(join(dir, 'sims')) :
   try {
     const rows = await sources.espn(ESPN_LEAGUE[s.lg], espnDay(s.start));
     const v = resolve({ id: s.id, lg: s.lg, home: s.home.name, away: s.away.name, start: s.start }, [], rows);
-    if (v?.state === 'post') espnFinal.set(s.id, v.score);
+    // Prolongation chez ESPN : son score n'est pas celui des 90 minutes ; le match rejoint ceux relus dans le détail.
+    if (v?.state === 'post') { if (v.et) extra.add(s.id); else espnFinal.set(s.id, v.score); }
   } catch { espnFailed++; }
+}
+// Coupe allée en prolongation (selon FotMob ou ESPN) : les paris se jouent sur 90 minutes. Score relu dans le détail du
+// match (buts jusqu'à la 90e, arrêts de jeu compris) ; sans lui, le match attend (jamais le score après prolongation).
+const simIds = new Set((existsSync(join(dir, 'sims')) ? readdirSync(join(dir, 'sims')) : []).map((f) => f.replace(/\.json$/, '')));
+for (const id of extra) {
+  if (!simIds.has(id)) continue;
+  const old = prev.rows?.find((r: any) => r.id === id && r.reg);
+  const reg = old ? old.score as [number, number] : await regulationScore(id).catch(() => undefined);
+  if (reg) score.set(id, reg); else score.delete(id);
 }
 for (const [id, e] of espnFinal) {
   const fm = score.get(id);
