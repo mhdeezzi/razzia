@@ -96,11 +96,13 @@ const rows: Row[] = [];
 let voided = 0, late = 0;
 const seen = new Map<string, { row: Row; built: string }>();
 const unplayable = new Set<string>(); // pronostic à cote sous 1,10 : hors bilan
+// Matchs terminés écartés exprès, avec la raison (lu par le robot de veille pour ne signaler que les vrais oublis).
+const skipped: Record<string, string> = {};
 const simsDir = join(dir, 'sims');
 for (const f of existsSync(simsDir) ? readdirSync(simsDir) : []) {
   if (!f.endsWith('.json')) continue;
   const s = JSON.parse(readFileSync(join(simsDir, f), 'utf8'));
-  if (OLD_ENGINE.has(String(s.id))) continue;
+  if (OLD_ENGINE.has(String(s.id))) { skipped[s.id] = 'ancien moteur'; continue; }
   const kH = sk(nameKey(s.home.name)), kA = sk(nameKey(s.away.name));
   // Le match joué entre ces deux joueurs le plus près du jour prévu (de la veille à 3 jours après : pluie, report).
   const t = Date.parse(s.day);
@@ -117,21 +119,22 @@ for (const f of existsSync(simsDir) ? readdirSync(simsDir) : []) {
   // Un match = une paire de joueurs dans un tournoi et un tour (le numéro de match TennisMyLife peut servir deux fois).
   const one = tml ? `${pk}|${tml.tid}|${tml.round}` : `${pk}|${e?.date}`;
   if (!m) continue; // pas encore joué (ou pas encore dans TennisMyLife)
-  if (m.walkover || m.retired) { voided++; continue; }
+  if (m.walkover || m.retired) { voided++; skipped[s.id] = 'forfait ou abandon'; continue; }
   // Une simulation lancée après le début du match ne compte pas (cotes en direct).
-  if (s.start && s.meta?.builtAt && Date.parse(s.meta.builtAt) > Date.parse(s.start)) { late++; continue; }
+  if (s.start && s.meta?.builtAt && Date.parse(s.meta.builtAt) > Date.parse(s.start)) { late++; skipped[s.id] = 'simulé après le début'; continue; }
   // Un même match simulé sous deux identifiants (ESPN, Pinnacle) : compté une seule fois, la dernière simulation.
   const prev = seen.get(one);
   if (prev) {
-    if (Date.parse(prev.built) >= Date.parse(s.meta?.builtAt ?? '')) continue;
+    if (Date.parse(prev.built) >= Date.parse(s.meta?.builtAt ?? '')) { skipped[s.id] = 'doublon'; continue; }
     rows.splice(rows.indexOf(prev.row), 1);
+    skipped[prev.row.id] = 'doublon';
   }
   const homeWon = sk(m.w.id) === kH;
   const favHome = s.pHome >= 0.5;
   const favWon = favHome === homeWon;
   const favSets = favWon ? m.wSets : m.lSets;
   const winP = Math.max(s.pHome, 1 - s.pHome);
-  if ((pickOf(s, favWon, favSets).odds ?? Infinity) < UNPLAYABLE) { unplayable.add(String(s.id)); continue; }
+  if ((pickOf(s, favWon, favSets).odds ?? Infinity) < UNPLAYABLE) { unplayable.add(String(s.id)); skipped[s.id] = 'cote injouable'; continue; }
   const row: Row = {
     id: s.id, day: s.day, start: s.start, tourney: s.tourney, round: s.round, home: s.home.name, away: s.away.name,
     pHome: s.pHome, pMarket: s.market?.pHome, homeWon, score: homeWon ? m.score : m.score.split(' ').map((x) => x.replace(/^(\d+)-(\d+)/, '$2-$1')).join(' '),
@@ -170,6 +173,7 @@ const brier = (k: 'pHome' | 'pMarket') => {
 const out = {
   at: new Date().toISOString(),
   games: rows.length,
+  skipped,
   voided,
   late,
   pick: rate(rows),

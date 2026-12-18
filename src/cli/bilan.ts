@@ -165,6 +165,8 @@ try {
 } catch {
   /* pas encore de bilan */
 }
+// Matchs terminés écartés exprès, avec la raison (lu par le robot de veille pour ne signaler que les vrais oublis).
+const skipped: Record<string, string> = {};
 for (const d of readdirSync(dir, { withFileTypes: true })) {
   const f = join(dir, d.name, 'summary.json');
   if (!d.isDirectory() || !existsSync(f)) continue;
@@ -190,14 +192,14 @@ for (const d of readdirSync(dir, { withFileTypes: true })) {
   // Seules les prévisions faites avant le coup d'envoi comptent dans le bilan.
   if (s.meta?.builtAt && ev.date && Date.parse(s.meta.builtAt) >= Date.parse(ev.date)) {
     const prev = beforeTip(d.name, Date.parse(ev.date));
-    if (!prev) continue;
+    if (!prev) { skipped[d.name] = 'simulé après le début'; continue; }
     s = prev;
   }
   // Pile ou face parfait (le favori affiché à 50 %, après la simulation d'avant-match) : hors bilan, gagné ou perdu.
   // Règle en place à partir du 7 novembre 2026 (les matchs d'avant gardent leur résultat), plus Thunder @ Grizzlies du 6.
   const coin = (p: number) => Math.round(Math.max(p, 1 - p) * 100) === 50;
   const ruled = (dir: string, day: string) => day >= '2026-11-07' || dir === '2026-11-06_OKC@MEM';
-  if (ruled(d.name, date) && coin(s.market?.blendedHome ?? s.pHome)) continue;
+  if (ruled(d.name, date) && coin(s.market?.blendedHome ?? s.pHome)) { skipped[d.name] = 'pile ou face parfait'; continue; }
   const hs = Number(comp.competitors.find((x: any) => x.homeAway === 'home').score);
   const as = Number(comp.competitors.find((x: any) => x.homeAway === 'away').score);
   const close = await getMarket(date, home, away).catch(() => undefined);
@@ -240,6 +242,7 @@ const withOdds = vals.filter((x) => x.value!.profit != null);
 const out = {
   at: new Date().toISOString(),
   games: rows.length,
+  skipped,
   brier: { model: brier('pModel'), blend: brier('pBlend'), book: brier('pBook'), close: brier('pClose') },
   accuracy: { model: hit('pModel'), blend: hit('pBlend'), book: hit('pBook'), pick: rows.length ? rows.filter((x) => x.pick.won).length / rows.length : undefined },
   // Favoris sous 66 % comptés comme leur handicap « plus sûr » (le pronostic affiché à la place du vainqueur).
