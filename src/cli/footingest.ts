@@ -19,6 +19,8 @@ for (const L of LEAGUES.filter((l) => (onlyMain ? l.main : onlyOthers ? !l.main 
     const fx = await fixtures(L.id, s, s === seasons[0]);
     const done = fx.matches.filter((m) => m.finished && !m.cancelled);
     const missing = done.filter((m) => !existsSync(join(FOOT_DIR, 'm', `${m.id}.json`)));
+    // Coupe de France : le score du calendrier suffit (src/foot/data.ts), pas de fiche détaillée.
+    if (L.scoresOnly) { log(`${L.name} ${s} : ${done.length} matchs joués (scores seuls)`); continue; }
     log(`${L.name} ${s} : ${done.length} matchs joués, ${missing.length} à récupérer`);
     todo.push(...missing);
   }

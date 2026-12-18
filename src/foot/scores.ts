@@ -12,7 +12,7 @@ export interface Live { state: 'in' | 'post'; score: [number, number]; minute?: 
 export interface Row { home: string; away: string; start: string; state: 'pre' | 'in' | 'post'; score: [number, number] | null; minute?: string }
 
 /** Codes ESPN des compétitions affichées (src/foot/picks.ts, SHOWN_LEAGUES). */
-export const ESPN_LEAGUE: Record<number, string> = { 47: 'eng.1', 87: 'esp.1', 53: 'fra.1', 42: 'uefa.champions', 73: 'uefa.europa', 55: 'ita.1', 54: 'ger.1', 138: 'esp.copa_del_rey', 133: 'eng.league_cup' };
+export const ESPN_LEAGUE: Record<number, string> = { 47: 'eng.1', 87: 'esp.1', 53: 'fra.1', 42: 'uefa.champions', 73: 'uefa.europa', 55: 'ita.1', 54: 'ger.1', 138: 'esp.copa_del_rey', 133: 'eng.league_cup', 134: 'fra.coupe_de_france' };
 
 /** Minute Flashscore : début de la période en cours (champ AO), 1re mi-temps (12), mi-temps (38), 2e mi-temps (13). */
 export function fsMinute(m: Pick<FsMatch, 'stage' | 'fields'>, now = Date.now()): string | undefined {

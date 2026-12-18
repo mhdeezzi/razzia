@@ -61,14 +61,16 @@ const localDay = (iso: string | number) => {
 const dayLongOf = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 
 // ——— Compétitions et clubs ———
-const LEAGUE_FR: Record<number, string> = { 42: 'Ligue des Champions', 73: 'Ligue Europa', 47: 'Premier League', 87: 'LaLiga', 55: 'Serie A', 53: 'Ligue 1', 54: 'Bundesliga', 138: 'Coupe du Roi', 133: 'EFL Cup' };
-const LEAGUE_ORDER = [42, 73, 53, 47, 87, 138, 133, 55, 54];
+const LEAGUE_FR: Record<number, string> = { 42: 'Ligue des Champions', 73: 'Ligue Europa', 47: 'Premier League', 87: 'LaLiga', 55: 'Serie A', 53: 'Ligue 1', 54: 'Bundesliga', 138: 'Coupe du Roi', 134: 'Coupe de France', 133: 'EFL Cup' };
+const LEAGUE_ORDER = [42, 73, 53, 134, 47, 87, 138, 133, 55, 54];
 const leagueOf = (lg: number, name?: string) => LEAGUE_FR[lg] ?? name ?? '';
-/** « 10 » -> « 10e journée » ; les tours de coupe restent tels quels. */
+/** « 10 » -> « 10e journée » ; « 1/16 » -> « 16es de finale ». */
 const roundFr = (round?: string, short = false) => {
   if (!round) return '';
   if (/^\d+$/.test(round)) return short ? `J${round}` : `${round}${round === '1' ? 're' : 'e'} journée`;
-  return round;
+  // Tours de coupe (FotMob : 1/16, 1/8, 1/4, 1/2, final).
+  const ko: Record<string, [string, string]> = { '1/32': ['32es', '32es de finale'], '1/16': ['16es', '16es de finale'], '1/8': ['8es', '8es de finale'], '1/4': ['Quarts', 'Quarts de finale'], '1/2': ['Demies', 'Demi-finale'], final: ['Finale', 'Finale'] };
+  return ko[round]?.[short ? 0 : 1] ?? round;
 };
 /** Noms courts (cartes, pastilles, téléphone). */
 const SHORT: Record<string, string> = {
@@ -192,7 +194,7 @@ const POP: Record<number, number> = {
   178475: 2, 10269: 2, 9851: 2, 8543: 2, 8178: 2, 9810: 2, 10189: 2, 9790: 2,
 };
 const pop = (id: number) => POP[id] ?? 1;
-const LG_BONUS: Record<number, number> = { 42: 3, 73: 1.6, 53: 1.5, 47: 0.35, 87: 0.3, 55: 0.25, 54: 0.2, 138: 0.3, 133: 0.35 };
+const LG_BONUS: Record<number, number> = { 42: 3, 73: 1.6, 53: 1.5, 47: 0.35, 87: 0.3, 55: 0.25, 54: 0.2, 138: 0.3, 133: 0.35, 134: 1.5 };
 const score = (m: SlateMatch) => pop(m.home.id) + pop(m.away.id) + (pop(m.home.id) >= 2 && pop(m.away.id) >= 2 ? 1 : 0) + (LG_BONUS[m.lg] ?? 0);
 
 export function FootSchedulePage({ day }: { day: string | null }) {

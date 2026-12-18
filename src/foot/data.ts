@@ -74,14 +74,15 @@ export function loadGames(): Game[] {
     return gl.filter((e) => e[2] === 0).length === g.score[0] && gl.filter((e) => e[2] === 1).length === g.score[1];
   });
   // Coupes nationales sans fiche détaillée (FotMob bloqué, ou match jamais relu) : le score du calendrier suffit pour
-  // noter les petits clubs (src/foot/ratings.ts). Prolongations écartées (score après 120 minutes).
+  // noter les petits clubs (src/foot/ratings.ts). Prolongations écartées (score après 120 minutes) ; en Coupe de France,
+  // un nul part directement aux tirs au but (finale exceptée) : le score est celui des 90 minutes.
   const have = new Set(games.map((g) => g.id));
   const fx = join(FOOT_DIR, 'fixtures');
   for (const fn of existsSync(fx) ? readdirSync(fx) : []) {
     const lg = Number(fn.split('_')[0]);
     if (!DOMESTIC_CUPS[lg]) continue;
     for (const m of JSON.parse(readFileSync(join(fx, fn), 'utf8')).matches ?? [])
-      if (m.finished && !m.cancelled && m.score && !m.et && !have.has(m.id))
+      if (m.finished && !m.cancelled && m.score && (!m.et || (lg === 134 && m.round !== 'final')) && !have.has(m.id))
         games.push({ id: m.id, key: m.id, lg, season: m.season, date: m.date, round: m.round, home: m.home, away: m.away, score: m.score, stats: {}, shots: [], events: [], sides: [{ starters: [], subs: [], unavailable: [] }, { starters: [], subs: [], unavailable: [] }], players: {} } as unknown as Game);
   }
   games.sort((a, b) => a.date.localeCompare(b.date));
