@@ -76,6 +76,11 @@ export function oddsApi(options: { flashscore?: FlashscoreOddsProvider; existing
     if (!targets) {
       if (source.status === 'rejected') await loadLegacy();
       const matches = source.status === 'fulfilled' ? source.value.matches.filter((m) => id ? m.id === id : m.state === 'pre' || m.state === 'in') : [];
+      // Les matchs NBA du soir (heure de Paris) sont sur le tableau Flashscore du lendemain.
+      if (!id && source.status === 'fulfilled') {
+        const next = await flashscore.board(s, 1).catch(() => undefined);
+        for (const m of next?.matches ?? []) if ((m.state === 'pre' || m.state === 'in') && !matches.some((x) => x.id === m.id)) matches.push(m);
+      }
       if (id && source.status === 'fulfilled' && !matches.length) {
         const future = await Promise.allSettled(Array.from({ length: 7 }, (_, i) => flashscore.board(s, i + 1)));
         for (const r of future) if (r.status === 'fulfilled') for (const m of r.value.matches) if (m.id === id && !matches.some((x) => x.id === id)) matches.push(m);
