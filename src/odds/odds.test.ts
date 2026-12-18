@@ -255,9 +255,9 @@ test('cache CDN payant indépendant : dix minutes, sans appeler Flashscore', asy
   assert.equal((await r.json()).games.length, 1);
   assert.equal(state.calls, 0);
 });
-test('Vercel : agrégation via la variante CDN publique, sans transmettre la clé payante', async () => {
+test('Vercel : secours via la variante CDN publique, sans transmettre la clé payante', async () => {
   const previousFetch = globalThis.fetch, previousVercel = process.env.VERCEL, previousKey = process.env.ODDS_API_KEY;
-  const { provider } = fixture();
+  const { provider, state } = fixture();
   const value = await new TheOddsProvider({ key: 'fixture', now: () => NOW, fetch: async () => Response.json(baseData()) }).read();
   let calls = 0;
   try {
@@ -267,22 +267,32 @@ test('Vercel : agrégation via la variante CDN publique, sans transmettre la cl�
       assert.equal(new Headers(init?.headers).get('authorization'), null);
       return Response.json(value);
     };
-    const r = await oddsApi({ flashscore: provider, now: () => NOW })(post());
-    assert.equal(r.status, 200); assert.equal((await r.json()).games[0].books.length, 2); assert.equal(calls, 1);
+    const api = oddsApi({ flashscore: provider, now: () => NOW });
+    const ok = await api(post());
+    assert.equal(ok.status, 200); assert.equal((await ok.json()).games[0].books.length, 1); assert.equal(calls, 0);
+    state.fail = true;
+    const r = await api(post());
+    assert.equal(r.status, 200); assert.equal((await r.json()).games[0].selected, 'pinnacle'); assert.equal(calls, 1);
   } finally {
     globalThis.fetch = previousFetch;
     if (previousVercel == null) delete process.env.VERCEL; else process.env.VERCEL = previousVercel;
     if (previousKey == null) delete process.env.ODDS_API_KEY; else process.env.ODDS_API_KEY = previousKey;
   }
 });
-test('API : les fournisseurs coexistent, le plus récent est choisi, aucune clé requise pour Flashscore', async () => {
+test('API : Flashscore d’abord, The Odds API seulement pour le match que Flashscore ne cote pas', async () => {
   const { provider } = fixture();
-  const existing = new TheOddsProvider({ key: 'fixture', now: () => NOW, fetch: async () => Response.json(baseData(new Date(NOW - 60_000).toISOString())) });
+  let paid = 0;
+  const other = { id: 'legacy2', home_team: 'Los Angeles Lakers', away_team: 'Denver Nuggets', commence_time: start, bookmakers: [{ key: 'pinnacle', title: 'Pinnacle', last_update: at, markets: [{ key: 'h2h', last_update: at, outcomes: [{ name: 'Los Angeles Lakers', price: 1.9 }, { name: 'Denver Nuggets', price: 1.95 }] }] }] };
+  const existing = new TheOddsProvider({ key: 'fixture', now: () => NOW, fetch: async () => { paid++; return Response.json([...baseData(), other]); } });
   const api = oddsApi({ flashscore: provider, existing, now: () => NOW });
   const r = await api(post()); const data = await r.json();
   assert.equal(r.status, 200); assert.equal(r.headers.get('cache-control'), 'no-store');
-  assert.equal(data.games[0].books.length, 2); assert.equal(data.games[0].selected, 'flashscore:16:prematch');
-  assert.ok(data.games[0].ref);
+  assert.equal(data.games[0].books.length, 1); assert.equal(data.games[0].selected, 'flashscore:16:prematch');
+  assert.equal(data.games[0].ref, undefined); assert.equal(paid, 0); assert.equal(data.creditsLeft, undefined);
+  const both = await (await api(post([target, { id: 'other1', home: 'LAL', away: 'DEN', start, state: 'pre' }]))).json();
+  assert.equal(paid, 1);
+  assert.equal(both.games[0].selected, 'flashscore:16:prematch'); assert.equal(both.games[0].books.length, 1);
+  assert.equal(both.games[1].selected, 'pinnacle'); assert.equal(both.games[1].books.length, 1);
   const withoutKey = oddsApi({ flashscore: provider, existing: new TheOddsProvider({ key: '' }), now: () => NOW });
   assert.equal((await withoutKey(post())).status, 200);
 });
@@ -293,6 +303,23 @@ test('API : panne Flashscore, le fournisseur actuel continue ; panne totale sign
   assert.equal(data.games[0].selected, 'pinnacle'); assert.ok(data.errors.flashscore);
   const r = await oddsApi({ flashscore: provider, existing: new TheOddsProvider({ key: '' }), now: () => NOW })(post());
   assert.equal(r.status, 503);
+});
+test('référence : Pinnacle si présent, sinon moyenne sans marge d’au moins deux bookmakers', () => {
+  const two = [q('home', { odds: 2.0 }), q('away', { odds: 1.8 }), q('home', { bookmakerId: 264, bookmakerName: 'Winamax', odds: 2.2 }), q('away', { bookmakerId: 264, bookmakerName: 'Winamax', odds: 1.7 })];
+  const g = withReference({ ...target, sport: 'nba', books: flashscoreBooks(snap(two), 'nba', false, NOW) }, NOW);
+  assert.equal(g.refSource, 'consensus'); assert.equal(g.refBooks, 2);
+  const a = (1 / 2.0) / (1 / 2.0 + 1 / 1.8), b = (1 / 2.2) / (1 / 2.2 + 1 / 1.7);
+  assert.ok(Math.abs(g.ref!.home - (a + b) / 2) < 1e-9);
+  assert.equal(game().ref, undefined);
+});
+test('NBA : handicap et total absents du bookmaker retenu repris d’un autre bookmaker du match', () => {
+  const quotes = [q('home', { bookmakerId: 141, bookmakerName: 'Betclic.fr' }), q('away', { bookmakerId: 141, bookmakerName: 'Betclic.fr' }), spread('home', '-4.5', 1.91), spread('away', '4.5', 1.89),
+    q('home', { market: 'OVER_UNDER', handicap: { value: '221.5', type: 'UNKNOWN' }, outcome: 'over', odds: 1.87 }), q('away', { market: 'OVER_UNDER', handicap: { value: '221.5', type: 'UNKNOWN' }, outcome: 'under', odds: 1.93 })];
+  const g = withReference({ ...target, sport: 'nba', books: flashscoreBooks({ ...snap(quotes), countryCode: 'FR', projectId: 16 }, 'nba', false, NOW) }, NOW);
+  assert.match(String(g.selected), /:141:/);
+  const o = nbaMarket(g)!;
+  assert.equal(o.spreadHome, -4.5); assert.ok(o.spreadOddsHome != null && o.spreadOddsAway != null);
+  assert.equal(o.mlHome, 100);
 });
 test('API : validation avant tout appel, limite des lots et identifiants répétés', async () => {
   const { state, provider } = fixture();

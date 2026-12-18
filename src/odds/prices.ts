@@ -20,7 +20,7 @@ export interface BookPrice {
 export interface OddsGame extends OddsTarget {
   sport: Sport; sourceId?: string; books: BookPrice[]; selected?: string;
   selection?: { preferred: string; bookmaker: string; source: BookPrice['source']; reason: 'preferred' | 'fallback' };
-  ref?: { home: number; away: number }; errors?: Record<string, string>;
+  ref?: { home: number; away: number }; refSource?: 'pinnacle' | 'consensus'; refBooks?: number; errors?: Record<string, string>;
 }
 export interface OddsResponse { games: OddsGame[]; at: string; refreshAfterMs: number; errors: Record<string, string>; creditsLeft?: number; error?: string }
 
@@ -106,8 +106,13 @@ export function selectBook(books: BookPrice[], phase: 'prematch' | 'live', now =
 
 export function withReference(game: OddsGame, now = Date.now(), preferred = 'betclic_fr'): OddsGame {
   const phase = game.state === 'pre' ? 'prematch' : 'live';
-  const pin = game.books.find((b) => /^pinnacle(?:\s|$)/i.test(b.title) && b.phase === phase && b.markets.some((m) => m.kind === 'win' && freshMarket(m, now)));
-  const sum = pin?.home && pin.away ? 1 / pin.home + 1 / pin.away + (pin.draw ? 1 / pin.draw : 0) : 0;
+  const live = (b: BookPrice) => b.phase === phase && b.markets.some((m) => m.kind === 'win' && freshMarket(m, now));
+  const noVig = (b: BookPrice) => { const sum = 1 / b.home! + 1 / b.away! + (b.draw ? 1 / b.draw : 0); return { home: (1 / b.home!) / sum, away: (1 / b.away!) / sum }; };
+  const pin = game.books.find((b) => /^pinnacle(?:\s|$)/i.test(b.title) && live(b) && b.home && b.away);
+  // Sans Pinnacle (fourni par The Odds API, appelé seulement en secours) : moyenne sans marge des bookmakers du match.
+  const others = pin ? [] : game.books.filter((b) => live(b) && b.home && b.away && (game.sport !== 'foot' || b.draw)).map(noVig);
+  const ref = pin ? noVig(pin) : others.length >= 2 ? { home: others.reduce((a, r) => a + r.home, 0) / others.length, away: others.reduce((a, r) => a + r.away, 0) / others.length } : undefined;
   const selected = selectBook(game.books, phase, now, preferred);
-  return { ...game, selected: selected?.key, selection: selected && { preferred, bookmaker: bookmakerKey(selected), source: selected.source, reason: bookmakerKey(selected) === preferred ? 'preferred' : 'fallback' }, ref: sum && pin ? { home: (1 / pin.home!) / sum, away: (1 / pin.away!) / sum } : undefined };
+  return { ...game, selected: selected?.key, selection: selected && { preferred, bookmaker: bookmakerKey(selected), source: selected.source, reason: bookmakerKey(selected) === preferred ? 'preferred' : 'fallback' }, ref,
+    ...(ref ? { refSource: pin ? 'pinnacle' as const : 'consensus' as const, ...(pin ? {} : { refBooks: others.length }) } : {}) };
 }
