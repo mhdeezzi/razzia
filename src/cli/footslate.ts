@@ -1,10 +1,12 @@
 // Programme foot des prochains jours (hier à J+7) pour l'app : matchs affichés seulement (src/foot/picks.ts), avec les
-// cotes du moment (football-data, matchs de championnat) quand elles sont publiées.
+// cotes du moment (football-data quand elles sont publiées, sinon moyenne des bookmakers lus sur Flashscore).
 //   node src/cli/footslate.ts <fichier de sortie>
 import { writeFileSync } from 'node:fs';
 import { FD_CODE, fdDate, fdTeamId, loadGames, parseCsv, type Odds } from '../foot/data.ts';
 import { DOMESTIC_CUPS, fixtures, LEAGUES } from '../foot/fotmob.ts';
 import { shown, SHOWN_LEAGUES } from '../foot/picks.ts';
+import { oddsApi } from '../odds/api.ts';
+import { mainLine, type MarketPrice, type OddsGame } from '../odds/prices.ts';
 
 export interface SlateFoot {
   id: string; lg: number; league: string; round?: string; start: string;
@@ -73,5 +75,31 @@ for (const [, ms] of days) {
   dropped += Math.max(0, rest.length - room);
 }
 kept.sort((a, b) => a.start.localeCompare(b.start));
+// Secours : cotes Flashscore (moyenne des bookmakers, comme la colonne « Avg » de football-data) pour les matchs à venir
+// sans cote football-data. football-data ne publie les cotes du week-end que le vendredi après-midi et celles du milieu
+// de semaine le mardi : sans ce secours, les simulations faites avant restaient sans marché.
+const missing = kept.filter((m) => m.state === 'pre' && !m.odds);
+if (missing.length) {
+  try {
+    const api = oddsApi();
+    let got = 0;
+    for (let i = 0; i < missing.length; i += 40) {
+      const group = missing.slice(i, i + 40);
+      const r = await api(new Request('https://razzia.me/api/cotes', { method: 'POST', body: JSON.stringify({ sport: 'foot', matches: group.map((m) => ({ id: m.id, home: m.home.name, away: m.away.name, start: m.start, state: 'pre' })) }) }));
+      const d = (await r.json()) as { games?: OddsGame[] };
+      for (const g of d.games ?? []) {
+        const m = group.find((x) => x.id === g.id);
+        const books = g.books.filter((b) => b.phase === 'prematch');
+        const wins = books.map((b) => mainLine(b.markets, 'win')).filter((w): w is MarketPrice => !!(w?.home && w.draw && w.away));
+        if (!m || !wins.length) continue;
+        const tots = books.map((b) => b.markets.find((x) => x.kind === 'total' && x.line === 2.5 && x.over && x.under)).filter((x): x is MarketPrice => !!x);
+        const avg = (xs: MarketPrice[], k: 'home' | 'draw' | 'away' | 'over' | 'under') => +(xs.reduce((t, x) => t + x[k]!, 0) / xs.length).toFixed(3);
+        m.odds = { h: avg(wins, 'home'), d: avg(wins, 'draw'), a: avg(wins, 'away'), ...(tots.length ? { over25: avg(tots, 'over'), under25: avg(tots, 'under') } : {}), src: 'flashscore' };
+        got++;
+      }
+    }
+    console.log(`cotes Flashscore (secours) : ${got} matchs sur ${missing.length} sans cote football-data`);
+  } catch (e) { console.log('cotes Flashscore indisponibles', String(e).slice(0, 100)); }
+}
 writeFileSync(out, JSON.stringify({ at: new Date().toISOString(), matches: kept }));
 console.log(`programme foot : ${kept.length} matchs (${kept.filter((x) => x.odds).length} avec cotes), ${dropped} petits matchs écartés (plus de ${MAX_DAY} par jour)`);

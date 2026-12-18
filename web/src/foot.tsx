@@ -938,7 +938,7 @@ function FootResults({ r }: { r: FootResult }) {
         <p className="footnote">
           {r.market?.odds.at ? `Cotes affichées : ${r.market.odds.src}, données de ${new Date(r.market.odds.at).toLocaleTimeString('fr-FR')}. ` : ''}
           Données jusqu'au {new Date(r.meta.builtAt).toLocaleDateString('fr-FR')} : {r.meta.gamesUsed.toLocaleString('fr-FR')} matchs (FotMob : buts, xG, tirs, compositions)
-          {r.market ? `, cotes ${r.market.src === 'pinnacle' ? 'Pinnacle' : 'moyennes'} (football-data)` : ''}. Probabilité Razzia : 80 % marché, 20 % moteur en championnat quand une cote
+          {r.market ? `, cotes ${r.market.src === 'pinnacle' ? 'Pinnacle (football-data)' : r.market.src === 'flashscore' ? 'moyennes des bookmakers (Flashscore)' : 'moyennes (football-data)'}` : ''}. Probabilité Razzia : 80 % marché, 20 % moteur en championnat quand une cote
           existe, moteur seul sinon. Les probabilités décrivent le modèle, pas une certitude. Jouer comporte des risques.
         </p>
       </div>
