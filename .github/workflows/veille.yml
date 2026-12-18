@@ -6,6 +6,8 @@ name: Veille
 on:
   schedule: [{ cron: '11,26,41,56 * * * *' }]
   workflow_dispatch:
+    inputs:
+      essai: { description: "Envoyer une alerte d'essai", type: boolean, default: false }
 concurrency: { group: veille, cancel-in-progress: false }
 permissions: { actions: read, contents: write, issues: write }
 jobs:
@@ -16,6 +18,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
       TICK_KEY: ${{ secrets.TICK_KEY }}
+      VEILLE_ESSAI: ${{ inputs.essai && '1' || '' }}
     steps:
       - uses: actions/checkout@v4
         with: { ref: main }
