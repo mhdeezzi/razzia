@@ -8,8 +8,9 @@ import { Flashscore, type Match as FsMatch } from '../live/flashscore.ts';
 import { sameParticipant } from '../live/sources/matching.ts';
 
 export interface ScoreTarget { id: string; lg: number; home: string; away: string; start: string }
-export interface Live { state: 'in' | 'post'; score: [number, number]; minute?: string; src: string; confirmed?: boolean }
-export interface Row { home: string; away: string; start: string; state: 'pre' | 'in' | 'post'; score: [number, number] | null; minute?: string }
+/** `et` : match fini après prolongation (ou tirs au but après prolongation) ; le score donné n'est PAS celui des 90 minutes. */
+export interface Live { state: 'in' | 'post'; score: [number, number]; minute?: string; src: string; confirmed?: boolean; et?: boolean }
+export interface Row { home: string; away: string; start: string; state: 'pre' | 'in' | 'post'; score: [number, number] | null; minute?: string; et?: boolean }
 
 /** Codes ESPN des compétitions affichées (src/foot/picks.ts, SHOWN_LEAGUES). */
 export const ESPN_LEAGUE: Record<number, string> = { 47: 'eng.1', 87: 'esp.1', 53: 'fra.1', 42: 'uefa.champions', 73: 'uefa.europa', 55: 'ita.1', 54: 'ger.1', 138: 'esp.copa_del_rey', 133: 'eng.league_cup', 134: 'fra.coupe_de_france' };
@@ -44,6 +45,8 @@ export function espnRows(data: any): Row[] {
       home: h.team?.displayName ?? '', away: a.team?.displayName ?? '', start: new Date(e.date).toISOString(), state,
       score: state !== 'pre' && Number.isFinite(sh) && Number.isFinite(sa) ? [sh, sa] : null,
       minute: state === 'in' ? (st?.name === 'STATUS_HALFTIME' ? 'MT' : e.status?.displayClock?.replace(/'\+(\d+)'$/, "+$1'")) : undefined,
+      // ESPN : STATUS_FINAL_AET (après prolongation), STATUS_FINAL_PEN (tirs au but, prolongation possible avant).
+      ...(state === 'post' && /AET|PEN|EXTRA|SHOOTOUT|OVERTIME/.test(st?.name ?? '') ? { et: true } : {}),
     });
   }
   return out;
@@ -71,8 +74,9 @@ export function resolve(t: ScoreTarget, fs: Row[], espn: Row[]): Live | undefine
   const f = find(t, fs), e = find(t, espn);
   const F = f?.score && f.state !== 'pre' ? f : undefined, E = e?.score && e.state !== 'pre' ? e : undefined;
   if (!F && !E) return undefined;
-  if (F?.state === 'post' && E?.state === 'post') return same(F.score!, E.score!) ? { state: 'post', score: F.score!, src: 'flashscore+espn', confirmed: true } : { state: 'post', score: E.score!, src: 'espn' };
-  if (E?.state === 'post') return { state: 'post', score: E.score!, src: 'espn', confirmed: !!F && same(F.score!, E.score!) };
+  const et = E?.et ? { et: true } : {};
+  if (F?.state === 'post' && E?.state === 'post') return same(F.score!, E.score!) ? { state: 'post', score: F.score!, src: 'flashscore+espn', confirmed: true, ...et } : { state: 'post', score: E.score!, src: 'espn', ...et };
+  if (E?.state === 'post') return { state: 'post', score: E.score!, src: 'espn', confirmed: !!F && same(F.score!, E.score!), ...et };
   if (F?.state === 'post') return { state: 'post', score: F.score!, src: 'flashscore', confirmed: !!E && same(F.score!, E.score!) };
   if (F) return { state: 'in', score: F.score!, minute: F.minute ?? E?.minute, src: 'flashscore', confirmed: !!E && same(F.score!, E.score!) };
   return { state: 'in', score: E!.score!, minute: E!.minute, src: 'espn' };

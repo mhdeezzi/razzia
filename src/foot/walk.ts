@@ -3,7 +3,7 @@
 // Sert à l'apprentissage des réglages et au contrôle de justesse, sans jamais regarder le futur.
 import { loadCalendar, type Game } from './data.ts';
 import { DEFAULT_RATING, expectedGoals, fitRatings, type RatingParams, type Ratings } from './ratings.ts';
-import { DOMESTIC_CUPS } from './fotmob.ts';
+import { CUP_IDS, DOMESTIC_CUPS } from './fotmob.ts';
 
 export interface Feat {
   lr: number; // log(valeur du onze aligné / valeur habituelle du onze)
@@ -26,7 +26,9 @@ export interface WalkRow {
 const CUPS = new Set([42, 73]);
 const mvXI = (side: Game['sides'][number] | undefined) => (side?.starters ?? []).reduce((s, p) => s + (p[3] || 0), 0);
 
-export function walk(games: Game[], from: string, p: RatingParams = DEFAULT_RATING, onlyLeagues?: Set<number>): WalkRow[] {
+/** `live` : prévision de matchs à venir. Les forces des matchs à venir sont alors recalculées sur TOUT l'historique connu
+ * (pas seulement jusqu'au lundi de la semaine) : un match du samedi tient compte des résultats du mardi au vendredi. */
+export function walk(games: Game[], from: string, p: RatingParams = DEFAULT_RATING, onlyLeagues?: Set<number>, live = false): WalkRow[] {
   const out: WalkRow[] = [];
   const last = new Map<number, string>(), lastCup = new Map<number, string>();
   const xiAvg = new Map<number, number>();
@@ -69,9 +71,14 @@ export function walk(games: Game[], from: string, p: RatingParams = DEFAULT_RATI
       for (const id of c.teams) { if (!last.has(id) || last.get(id)! < c.date) last.set(id, c.date); if (CUPS.has(c.lg) || c.lg === 10216) lastCup.set(id, c.date); }
     }
     if (day >= from) {
-      // Forces recalculées une fois par semaine (le lundi), sur les matchs d'avant.
-      const wk = week(day);
-      if (wk !== fitDay) { R = fitRatings(games, `${wk}T00:00:00Z`, p, R); fitDay = wk; }
+      if (live && (g as Game & { pending?: boolean }).pending) {
+        // Matchs à venir : une seule fois, sur tout ce qui est déjà joué (les matchs à venir ne comptent pas).
+        if (fitDay !== 'live') { R = fitRatings(games, g.date, p, R); fitDay = 'live'; }
+      } else {
+        // Forces recalculées une fois par semaine (le lundi), sur les matchs d'avant.
+        const wk = week(day);
+        if (wk !== fitDay) { R = fitRatings(games, `${wk}T00:00:00Z`, p, R); fitDay = wk; }
+      }
     }
     const feat = (id: number, side: 0 | 1): Feat => {
       const avg = xiAvg.get(id), now = mvXI(g.sides[side]);
@@ -88,7 +95,8 @@ export function walk(games: Game[], from: string, p: RatingParams = DEFAULT_RATI
       return { lr, mom: r.length ? r.reduce((s, x) => s + x, 0) / r.length : 0, momN: r.length, coach: c && c.n < 8 ? 1 : 0, rest, euro, la, gk, mv: mvNow > 0 ? Math.log(mvNow) : 0 };
     };
     if (R && day >= from && (!onlyLeagues || onlyLeagues.has(g.lg))) {
-      const neutral = CUPS.has(g.lg) && /final/i.test(String(g.round ?? '')) && !/semi|quarter|1\/|8/i.test(String(g.round ?? ''));
+      // Finale de coupe (d'Europe ou nationale) : terrain neutre.
+      const neutral = CUP_IDS.has(g.lg) && String(g.round ?? '') === 'final';
       const base = expectedGoals(R, g.lg, g.home.id, g.away.id, p.newcomer, neutral);
       const key = [g.home.id, g.away.id].sort((a, b) => a - b).join('|');
       const hh = (h2h.get(key) ?? []).slice(-4);

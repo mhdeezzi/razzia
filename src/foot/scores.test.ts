@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolve, type Row } from './scores.ts';
+import { espnRows, resolve, type Row } from './scores.ts';
 
 const t = { id: '1', lg: 47, home: 'Manchester City', away: 'Chelsea', start: '2026-12-12T17:30:00Z' };
 const row = (state: Row['state'], score: [number, number] | null, extra: Partial<Row> = {}): Row => ({ home: 'Manchester City', away: 'Chelsea', start: t.start, state, score, ...extra });
@@ -34,4 +34,13 @@ test('noms différents selon les sources : alias et un seul club reconnu au mêm
   // Un seul club reconnu mais deux rencontres possibles : on ne devine pas.
   const two: Row[] = [{ home: 'Xyz', away: 'Lille', start: r.start, state: 'post', score: [0, 0] }, { home: 'Abc', away: 'Lille', start: r.start, state: 'post', score: [2, 0] }];
   assert.equal(resolve({ ...r, home: 'Inconnu FC' }, [], two), undefined);
+});
+
+test('ESPN, match fini après prolongation ou tirs au but : marqué et (pas le score des 90 minutes)', () => {
+  const ev = (name: string, h: string, a: string) => ({ date: '2026-12-17T20:00Z', status: { type: { name, state: 'post', completed: true } }, competitions: [{ competitors: [{ homeAway: 'home', score: h, team: { displayName: 'Cádiz' } }, { homeAway: 'away', score: a, team: { displayName: 'Sporting Gijón' } }] }] });
+  const rows = espnRows({ events: [ev('STATUS_FINAL_AET', '2', '4'), ev('STATUS_FINAL_PEN', '1', '1'), ev('STATUS_FULL_TIME', '0', '1')] });
+  assert.deepEqual(rows.map((r) => !!r.et), [true, true, false]);
+  const tc = { id: '1', lg: 138, home: 'Cádiz', away: 'Sporting Gijón', start: '2026-12-17T20:00:00Z' };
+  assert.equal(resolve(tc, [], [rows[0]])?.et, true);
+  assert.equal(resolve(tc, [], [rows[2]])?.et, undefined);
 });

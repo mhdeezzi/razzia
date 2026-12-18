@@ -48,7 +48,10 @@ export async function predictMany(list: Array<{ f: Fixture; odds?: Odds }>, n = 
   const pend: Game[] = [];
   for (const { f, odds } of list) { const g = await pending(f); if (odds) g.odds = odds; pend.push(g); }
   pend.sort((a, b) => a.date.localeCompare(b.date));
-  const rows = walk([...hist, ...pend], first.slice(0, 10), M.params, new Set(list.map((x) => x.f.lg)));
+  // Déroulé lancé 10 semaines avant le premier match : la forme récente (écart aux xG attendus sur les 6 derniers
+  // matchs) se remplit comme dans le contrôle de justesse ; sans cela elle restait vide pour les matchs à venir.
+  const from = new Date(Date.parse(first) - 70 * 864e5).toISOString().slice(0, 10);
+  const rows = walk([...hist, ...pend], from, M.params, new Set(list.map((x) => x.f.lg)), true);
   // Tireurs : chaque titulaire (hors gardien) avec sa part des xG de l'équipe, d'après ses xG par 90 minutes sur l'année
   // écoulée (a priori 0,08 sur 3 matchs) ; sert aux buteurs probables, pas aux probabilités du match.
   // Clubs suivis (championnat relu ces deux dernières années) : en coupe nationale, les autres sont la division inférieure.
@@ -66,7 +69,7 @@ export async function predictMany(list: Array<{ f: Fixture; odds?: Odds }>, n = 
     return xs.map((x) => ({ id: x.id, name: x.name, share: x.x90 / tot, finish: 1 }));
   };
   return list.map(({ f, odds }) => {
-    const r = rows.find((x) => x.g.id === f.id)!;
+    const r = rows.find((x) => x.g.id === f.id && (x.g as Game & { pending?: boolean }).pending)!;
     const [lh0, la0] = adjusted(r, M.coefs);
     const lh = lh0 * (M.scale ?? 1), la = la0 * (M.scale ?? 1);
     const g0 = pend.find((x) => x.id === f.id)!;
@@ -76,7 +79,6 @@ export async function predictMany(list: Array<{ f: Fixture; odds?: Odds }>, n = 
     const cup = CUP_IDS.has(f.lg);
     const w = cup ? M.wCup : M.w;
     let grid = sim.grid;
-    let cupLambda: [number, number] | undefined;
     // Coupe nationale, club suivi contre division inférieure : sur 197 matchs (2024-2026), le club de l'élite gagne
     // ~79 % du temps quel que soit l'écart annoncé (rotations, terrain, enjeu) ; sa victoire est recalée
     // (logit(p') = 1 + 0,3 × logit(p) : 50 % → 73 %, 80 % → 81 %, 97 % → 89 %), nul et défaite gardent leur rapport.
@@ -87,16 +89,18 @@ export async function predictMany(list: Array<{ f: Fixture; odds?: Odds }>, n = 
       const q = 1 / (1 + Math.exp(-(1 + 0.3 * lg))), rest = e.d + e[low] || 1;
       const z = { [top]: q, d: ((1 - q) * e.d) / rest, [low]: ((1 - q) * e[low]) / rest } as { h: number; d: number; a: number };
       grid = reweight(grid, z);
-      cupLambda = [0, 1].map((k) => grid.reduce((s, row, i) => s + row.reduce((t, x, j) => t + x * (k ? j : i), 0), 0)) as [number, number];
     }
     if (odds && w > 0) {
-      const m = noVig(odds);
-      const z = { h: Math.exp((1 - w) * Math.log(e.h) + w * Math.log(m.h)), d: Math.exp((1 - w) * Math.log(e.d) + w * Math.log(m.d)), a: Math.exp((1 - w) * Math.log(e.a) + w * Math.log(m.a)) };
+      // Mélange avec le marché, à partir de la grille déjà recalée (coupe nationale) s'il y a lieu.
+      const m = noVig(odds), e1 = outcome(grid);
+      const z = { h: Math.exp((1 - w) * Math.log(e1.h) + w * Math.log(m.h)), d: Math.exp((1 - w) * Math.log(e1.d) + w * Math.log(m.d)), a: Math.exp((1 - w) * Math.log(e1.a) + w * Math.log(m.a)) };
       const s = z.h + z.d + z.a;
-      grid = reweight(sim.grid, { h: z.h / s, d: z.d / s, a: z.a / s });
+      grid = reweight(grid, { h: z.h / s, d: z.d / s, a: z.a / s });
     }
+    // Buts attendus de la grille finale (après recalage et mélange), pour rester cohérents avec les probabilités.
+    const lambda = [0, 1].map((k) => grid.reduce((s, row, i) => s + row.reduce((t, x, j) => t + x * (k ? j : i), 0), 0)) as [number, number];
     const g = pend.find((x) => x.id === f.id) as Game & { lineupType?: string };
     // Sans cotes (coupe d'Europe, ou cotes pas encore publiées), seuil plus haut : moteur seul, 87,9 % de réussite à 85 %.
-    return { f, row: r, lambda: cupLambda ?? [lh, la], engine: e, final: outcome(grid), grid, probs: probs(grid), sim, shooters: sh, T: cup || !odds ? M.Tcup : M.T, lineupType: g.lineupType, side: g.sides, label: (id: string) => marketById.get(id)!.label(f.home.name, f.away.name) };
+    return { f, row: r, lambda, engine: e, final: outcome(grid), grid, probs: probs(grid), sim, shooters: sh, T: cup || !odds ? M.Tcup : M.T, lineupType: g.lineupType, side: g.sides, label: (id: string) => marketById.get(id)!.label(f.home.name, f.away.name) };
   });
 }

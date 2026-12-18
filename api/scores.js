@@ -680,7 +680,9 @@ function espnRows(data) {
       start: new Date(e.date).toISOString(),
       state,
       score: state !== "pre" && Number.isFinite(sh) && Number.isFinite(sa) ? [sh, sa] : null,
-      minute: state === "in" ? st?.name === "STATUS_HALFTIME" ? "MT" : e.status?.displayClock?.replace(/'\+(\d+)'$/, "+$1'") : void 0
+      minute: state === "in" ? st?.name === "STATUS_HALFTIME" ? "MT" : e.status?.displayClock?.replace(/'\+(\d+)'$/, "+$1'") : void 0,
+      // ESPN : STATUS_FINAL_AET (après prolongation), STATUS_FINAL_PEN (tirs au but, prolongation possible avant).
+      ...state === "post" && /AET|PEN|EXTRA|SHOOTOUT|OVERTIME/.test(st?.name ?? "") ? { et: true } : {}
     });
   }
   return out;
@@ -711,8 +713,9 @@ function resolve(t, fs, espn) {
   const f = find(t, fs), e = find(t, espn);
   const F = f?.score && f.state !== "pre" ? f : void 0, E = e?.score && e.state !== "pre" ? e : void 0;
   if (!F && !E) return void 0;
-  if (F?.state === "post" && E?.state === "post") return same(F.score, E.score) ? { state: "post", score: F.score, src: "flashscore+espn", confirmed: true } : { state: "post", score: E.score, src: "espn" };
-  if (E?.state === "post") return { state: "post", score: E.score, src: "espn", confirmed: !!F && same(F.score, E.score) };
+  const et = E?.et ? { et: true } : {};
+  if (F?.state === "post" && E?.state === "post") return same(F.score, E.score) ? { state: "post", score: F.score, src: "flashscore+espn", confirmed: true, ...et } : { state: "post", score: E.score, src: "espn", ...et };
+  if (E?.state === "post") return { state: "post", score: E.score, src: "espn", confirmed: !!F && same(F.score, E.score), ...et };
   if (F?.state === "post") return { state: "post", score: F.score, src: "flashscore", confirmed: !!E && same(F.score, E.score) };
   if (F) return { state: "in", score: F.score, minute: F.minute ?? E?.minute, src: "flashscore", confirmed: !!E && same(F.score, E.score) };
   return { state: "in", score: E.score, minute: E.minute, src: "espn" };
