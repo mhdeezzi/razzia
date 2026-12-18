@@ -208,11 +208,12 @@ async function tick(): Promise<Response> {
   }
   // Cotes ATP : relevé toutes les heures. La tâche planifiée de GitHub ne part en pratique que toutes les 4 à 8 heures
   // (relevés du 6 novembre à 0 h 18 puis 7 h 57) : l'horloge la lance si aucun relevé n'a eu lieu depuis une heure.
-  const [bilan, bilanTennis, bilanFoot, oddsTennis] = await Promise.all([
+  // Robot de veille : lancé ici toutes les 15 minutes, la tâche planifiée de GitHub ne partant pas de façon fiable.
+  const [bilan, bilanTennis, bilanFoot, oddsTennis, veille] = await Promise.all([
     refreshBilan('bilan.yml', undefined, 14), refreshBilan('bilan-tennis.yml', undefined, 14), refreshBilan('bilan-foot.yml', undefined, 14),
-    refreshBilan('cotes-tennis.yml', undefined, 60),
+    refreshBilan('cotes-tennis.yml', undefined, 60), refreshBilan('veille.yml', undefined, 14),
   ]);
-  return Response.json({ at: new Date(now).toISOString(), soon: near.length, relaunched, bilan, bilanTennis, bilanFoot, footData, oddsTennis }, { headers: noStore });
+  return Response.json({ at: new Date(now).toISOString(), soon: near.length, relaunched, bilan, bilanTennis, bilanFoot, footData, oddsTennis, veille }, { headers: noStore });
 }
 
 /**
