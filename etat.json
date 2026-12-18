@@ -1,12 +1,4 @@
 {
- "problems": {
-  "essai": {
-   "msg": "Alerte d’essai du robot de veille (rien à faire : elle disparaît au prochain contrôle)",
-   "first": "2026-12-18T13:39:31.118Z"
-  }
- },
- "alerted": [
-  "essai"
- ],
- "issue": 292
+ "problems": {},
+ "alerted": []
 }
