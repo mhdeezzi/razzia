@@ -7,6 +7,8 @@
 //
 // Variables : GH_TOKEN (issues), REPO, SITE, VEILLE_MENTION (compte à prévenir), TICK_KEY (santé, si réglée dans Vercel).
 import { existsSync, readFileSync, writeFileSync, appendFileSync } from 'node:fs';
+import { Flashscore, type Match, type Sport } from '../live/flashscore.ts';
+import { sameParticipant } from '../live/sources/matching.ts';
 
 const SITE = process.env.SITE ?? 'https://razzia.me';
 const REPO = process.env.REPO ?? 'mhdeezzi/razzia';
@@ -129,6 +131,127 @@ const started = (start: string) => { const t = now - Date.parse(start); return t
   seen.push(`tennis : ${matches.length} matchs, ${next.length} à coter (${ok.size} cotés par le service)`);
   for (const m of next) if (!ok.has(String(m.id)) && !m.odds?.ml) add(`tennis:cote:${m.id}`, `Tennis : pas de cote pour ${name(m)} (${paris(m.start)})`);
   for (const m of matches.filter((m) => started(m.start) && m.live?.ended !== 'walkover')) if (!sims.has(String(m.id))) add(`tennis:sim:${m.id}`, `Tennis : ${name(m)} (${paris(m.start)}) n'a aucune simulation`);
+}
+
+// 8 et 9. Bilans : matchs terminés oubliés, et scores recoupés avec une source indépendante (Flashscore ; ESPN en plus
+// pour la NBA). Les bilans notent les matchs écartés exprès (« skipped » : forfait, simulé après le début…).
+// Dépôt public : lecture directe des fichiers (cache de 5 min au plus), sans quota d'API.
+const raw = async (path: string) => (await call(`https://raw.githubusercontent.com/${REPO}/resultats/${path}`)).body;
+const fs = new Flashscore();
+const boards = new Map<Sport, Match[]>();
+async function finals(sport: Sport): Promise<Match[]> {
+  if (!boards.has(sport)) {
+    const days = await Promise.allSettled([-1, 0].map((d) => fs.board(sport, d)));
+    if (days.some((d) => d.status === 'rejected')) add(`flashscore:${sport}`, `Flashscore (${sport}) illisible : scores non recoupés`);
+    boards.set(sport, days.flatMap((d) => (d.status === 'fulfilled' ? d.value.matches : [])).filter((m) => m.state === 'post' && m.start));
+  }
+  return boards.get(sport)!;
+}
+/** Match Flashscore des mêmes équipes ou joueurs, à moins de 18 h ; `flip` si domicile et extérieur sont inversés. */
+function find(list: Match[], sport: Sport, home: string, away: string, start: string) {
+  for (const m of list) {
+    if (Math.abs(Date.parse(m.start!) - Date.parse(start)) > 18 * H) continue;
+    if (sameParticipant(m.home, home, sport) && sameParticipant(m.away, away, sport)) return { m, flip: false };
+    if (sameParticipant(m.home, away, sport) && sameParticipant(m.away, home, sport)) return { m, flip: true };
+  }
+  return undefined;
+}
+/** Jeux de chaque set chez Flashscore (BA/BB, BC/BD…), côté domicile d'abord. */
+const fsSets = (m: Pick<Match, 'fields'>, flip: boolean) => {
+  const f = new Map(m.fields);
+  const sets: string[] = [];
+  for (const [a, b] of [['BA', 'BB'], ['BC', 'BD'], ['BE', 'BF'], ['BG', 'BH'], ['BI', 'BJ']]) {
+    if (!f.has(a) || !f.has(b)) break;
+    sets.push(flip ? `${f.get(b)}-${f.get(a)}` : `${f.get(a)}-${f.get(b)}`);
+  }
+  return sets.join(' ');
+};
+const ourSets = (score: string) => score.split(' ').map((x) => x.replace(/\(.*\)$/, '').replace(/^\[|\]$/g, '')).join(' ');
+{
+  const [nba, foot, tennis, footIdx, tennisIdx] = await Promise.all(['sims/bilan.json', 'foot/bilan.json', 'tennis/bilan.json', 'foot/index.json', 'tennis/index.json'].map(raw));
+  const window = (start: string) => { const t = now - Date.parse(start); return t >= 6 * H && t <= 72 * H; };
+  const recent = (start: string) => now - Date.parse(start) <= 40 * H;
+  let crossed = 0, missing = 0;
+
+  // NBA : matchs terminés (ESPN) simulés, absents du bilan ; score du bilan contre ESPN et Flashscore.
+  if (nba?.rows) {
+    const rows = new Map<string, any>(nba.rows.map((r: any) => [r.dir, r]));
+    const skipped = nba.skipped ?? {};
+    const etDay = (t: number) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+    const past = await call(`/api/games?days=3&from=${etDay(now - 72 * H)}`);
+    const sims = new Set<string>((pages['/api/sim?list=1'].body?.sims ?? []).map((x: any) => x.dir));
+    const fsNba = await finals('nba');
+    for (const g of past.body?.games ?? []) {
+      if (g.state !== 'post') continue;
+      const dir = `${g.date}_${g.away.tri}@${g.home.tri}`, r = rows.get(dir), name = `${g.away.tri} @ ${g.home.tri} (${paris(g.start)})`;
+      if (window(g.start) && sims.has(dir) && !r && !skipped[dir]) { missing++; add(`bilan:nba:${dir}`, `Bilan NBA : ${name} terminé mais absent du bilan`); }
+      if (!r) continue;
+      const espn = `${g.away.score}-${g.home.score}`;
+      if (r.score !== espn) add(`score:nba:${dir}`, `Score NBA ${name} : bilan ${r.score}, ESPN ${espn}`);
+      const f = recent(g.start) ? find(fsNba, 'nba', g.home.tri, g.away.tri, g.start) : undefined;
+      if (f) {
+        crossed++;
+        const [h, a] = f.flip ? [f.m.score[1], f.m.score[0]] : f.m.score;
+        if (`${a}-${h}` !== r.score) add(`score:nba:${dir}`, `Score NBA ${name} : bilan ${r.score}, Flashscore ${a}-${h}`);
+      }
+    }
+  } else add('bilan:nba:illisible', 'Bilan NBA illisible');
+
+  // Foot : matchs terminés (scores croisés du site) simulés avant le coup d'envoi, absents du bilan ; score contre Flashscore.
+  if (foot?.rows && Array.isArray(footIdx)) {
+    const rows = new Map<string, any>(foot.rows.map((r: any) => [String(r.id), r]));
+    const skipped = foot.skipped ?? {};
+    const todo = footIdx.filter((e: any) => window(e.start) && Date.parse(e.at) < Date.parse(e.start) && !rows.has(String(e.id)) && !skipped[e.id] && Number.isInteger(e.lg));
+    for (const group of chunks(todo, 80)) {
+      const r = await post('/api/scores', { matches: group.map((e: any) => ({ id: String(e.id), lg: e.lg, home: String(e.home), away: String(e.away), start: e.start })) });
+      for (const e of group) { const v = r.body?.scores?.[e.id]; if (v?.state === 'post' && !v.et) { missing++; add(`bilan:foot:${e.id}`, `Bilan foot : ${e.home} - ${e.away} (${paris(e.start)}) terminé mais absent du bilan`); } }
+    }
+    const fsFoot = await finals('foot');
+    for (const r of foot.rows) {
+      if (!recent(r.start) || r.reg || !Array.isArray(r.score)) continue;
+      const f = find(fsFoot, 'foot', r.home, r.away, r.start);
+      if (!f) continue;
+      crossed++;
+      const [h, a] = f.flip ? [f.m.score[1], f.m.score[0]] : f.m.score;
+      if (h !== r.score[0] || a !== r.score[1]) add(`score:foot:${r.id}`, `Score foot ${r.home} - ${r.away} (${paris(r.start)}) : bilan ${r.score.join('-')}, Flashscore ${h}-${a}`);
+    }
+  } else add('bilan:foot:illisible', 'Bilan foot illisible');
+
+  // Tennis : matchs terminés (Flashscore) simulés, absents du bilan ; sets du bilan et du programme contre Flashscore.
+  if (tennis?.rows && Array.isArray(tennisIdx)) {
+    const rows = new Map<string, any>(tennis.rows.map((r: any) => [String(r.id), r]));
+    const skipped = tennis.skipped ?? {};
+    const fsTennis = await finals('tennis');
+    for (const e of tennisIdx) {
+      if (!e.start || !window(e.start) || rows.has(String(e.id)) || skipped[e.id]) continue;
+      const f = find(fsTennis, 'tennis', e.home, e.away, e.start);
+      if (f && !/retired|walkover|abandon|forfait/i.test(f.m.stage)) { missing++; add(`bilan:tennis:${e.id}`, `Bilan tennis : ${e.home} - ${e.away} (${paris(e.start)}) terminé mais absent du bilan`); }
+    }
+    for (const r of tennis.rows) {
+      const start = r.start ?? r.day;
+      if (!start || !recent(start)) continue;
+      const f = find(fsTennis, 'tennis', r.home, r.away, start);
+      if (!f) continue;
+      crossed++;
+      const sets = fsSets(f.m, f.flip), ours = ourSets(String(r.score));
+      if (sets && sets !== ours) add(`score:tennis:${r.id}`, `Score tennis ${r.home} - ${r.away} : bilan ${r.score}, Flashscore ${sets}`);
+      const homeWon = (f.flip ? f.m.score[1]! > f.m.score[0]! : f.m.score[0]! > f.m.score[1]!);
+      if (f.m.score[0] != null && f.m.score[1] != null && homeWon !== r.homeWon) add(`score:tennis:${r.id}:vainqueur`, `Tennis ${r.home} - ${r.away} : vainqueur du bilan différent de Flashscore`);
+    }
+    // Scores affichés au programme (matchs terminés du jour) contre Flashscore.
+    for (const m of (pages['/api/tennis?slate=1'].body?.matches ?? []) as any[]) {
+      if (m.live?.state !== 'post' || m.live.ended !== 'final' || m.live.players?.length !== 2) continue;
+      const f = find(fsTennis, 'tennis', m.home, m.away, m.start);
+      if (!f) continue;
+      crossed++;
+      // Ordre des joueurs du programme non garanti : le score affiché doit correspondre dans un sens ou dans l'autre.
+      const [p1, p2] = m.live.players;
+      const line = (a: any, b: any) => a.sets.map((x: any, i: number) => `${x.g}-${b.sets[i]?.g}`).join(' ');
+      const shown = line(p1, p2), sets = fsSets(f.m, false);
+      if (sets && shown !== sets && line(p2, p1) !== sets) add(`score:tennis:programme:${m.id}`, `Score tennis affiché ${m.home} - ${m.away} : ${shown}, Flashscore ${sets}`);
+    }
+  } else add('bilan:tennis:illisible', 'Bilan tennis illisible');
+  seen.push(`bilans : ${missing} oubli(s), ${crossed} score(s) recoupé(s) avec Flashscore`);
 }
 
 // Essai (lancement manuel) : fausse alerte signalée tout de suite, réglée au passage suivant (issue fermée).

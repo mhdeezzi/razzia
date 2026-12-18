@@ -82,15 +82,17 @@ if (failed === SHOWN_LEAGUES.size && !espnFinal.size) {
   process.exit(1);
 }
 const rows = [];
+// Matchs terminés écartés exprès, avec la raison (lu par le robot de veille pour ne signaler que les vrais oublis).
+const skipped: Record<string, string> = {};
 for (const f of existsSync(join(dir, 'sims')) ? readdirSync(join(dir, 'sims')) : []) {
   const s = JSON.parse(readFileSync(join(dir, 'sims', f), 'utf8'));
   const sc = score.get(s.id);
-  if (!sc) continue;
+  if (!sc) { if (extra.has(s.id)) skipped[s.id] = 'prolongation : score à 90 minutes en attente'; continue; }
   // Seule la simulation faite avant le coup d'envoi compte.
-  if (Date.parse(s.meta.builtAt) > Date.parse(s.start)) continue;
+  if (Date.parse(s.meta.builtAt) > Date.parse(s.start)) { skipped[s.id] = 'simulé après le début'; continue; }
   // Panne FotMob (1er au 6 décembre 2026) : simulations faites sans données à jour ni compositions, pas comptées.
-  if (s.start >= OUTAGE[0] && s.start < OUTAGE[1]) continue;
-  if (SKIP_DAYS.has(parisDay(s.start))) continue;
+  if (s.start >= OUTAGE[0] && s.start < OUTAGE[1]) { skipped[s.id] = 'jour exclu'; continue; }
+  if (SKIP_DAYS.has(parisDay(s.start))) { skipped[s.id] = 'jour exclu'; continue; }
   const won = (id: string) => marketById.get(id)!.win(Math.min(sc[0], 10), Math.min(sc[1], 10));
   rows.push({
     id: s.id, lg: s.lg, start: s.start, home: s.home.name, away: s.away.name, score: sc, tier: s.tier,
@@ -106,6 +108,6 @@ for (const f of existsSync(join(dir, 'sims')) ? readdirSync(join(dir, 'sims')) :
 rows.sort((a, b) => a.start.localeCompare(b.start));
 const picks = rows.filter((r) => r.pick), combos = rows.filter((r) => r.combo);
 const rate = (xs: boolean[]) => ({ n: xs.length, won: xs.filter(Boolean).length });
-const out = { at: new Date().toISOString(), games: rows.length, picks: rate(picks.map((r) => r.pick!.won)), combos: rate(combos.map((r) => r.combo!.won)), sure: rate(rows.filter((r) => r.tier === 'sure' && r.pick).map((r) => r.pick!.won)), rows };
+const out = { at: new Date().toISOString(), games: rows.length, skipped, picks: rate(picks.map((r) => r.pick!.won)), combos: rate(combos.map((r) => r.combo!.won)), sure: rate(rows.filter((r) => r.tier === 'sure' && r.pick).map((r) => r.pick!.won)), rows };
 writeFileSync(join(dir, 'bilan.json'), JSON.stringify(out));
 console.log(`bilan foot : ${rows.length} matchs, pronos ${out.picks.won}/${out.picks.n}, combinés sûrs ${out.combos.won}/${out.combos.n}`);
