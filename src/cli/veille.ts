@@ -131,6 +131,10 @@ const started = (start: string) => { const t = now - Date.parse(start); return t
   for (const m of matches.filter((m) => started(m.start) && m.live?.ended !== 'walkover')) if (!sims.has(String(m.id))) add(`tennis:sim:${m.id}`, `Tennis : ${name(m)} (${paris(m.start)}) n'a aucune simulation`);
 }
 
+// Essai (lancement manuel) : fausse alerte signalée tout de suite, réglée au passage suivant (issue fermée).
+const ESSAI = !!process.env.VEILLE_ESSAI;
+if (ESSAI) add('essai', 'Alerte d’essai du robot de veille (rien à faire : elle disparaît au prochain contrôle)');
+
 // 6. Sources de cotes.
 for (const e of errors) add(`cotes:source:${e.split(' : ')[0]}`, `Cotes : ${e}`);
 if (credits != null && credits < 40) add('cotes:credits', `The Odds API : plus que ${credits} crédits (secours des cotes NBA)`);
@@ -146,7 +150,7 @@ for (const [wf, label] of [['donnees-foot.yml', 'Données foot'], ['cotes-tennis
 const prev: State = existsSync(STATE) ? JSON.parse(readFileSync(STATE, 'utf8')) : { problems: {}, alerted: [] };
 const state: State = { problems: {}, alerted: [], issue: prev.issue };
 for (const [key, msg] of problems) state.problems[key] = { msg, first: prev.problems[key]?.first ?? new Date(now).toISOString() };
-const confirmed = [...problems.keys()].filter((k) => now - Date.parse(state.problems[k].first) >= 10 * MIN);
+const confirmed = [...problems.keys()].filter((k) => (ESSAI && k === 'essai') || now - Date.parse(state.problems[k].first) >= 10 * MIN);
 const fresh = confirmed.filter((k) => !prev.alerted.includes(k));
 const fixed = prev.alerted.filter((k) => !problems.has(k));
 const list = (keys: string[], src: Record<string, { msg: string }>) => keys.map((k) => `- ${src[k].msg}`).join('\n');
