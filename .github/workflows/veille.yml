@@ -1,0 +1,38 @@
+# Robot de veille : toutes les 15 minutes, vérifie que rien ne manque (site, cotes, simulations d'avant-match, scores,
+# données, tâches GitHub). Un problème vu deux fois de suite est signalé dans l'issue « Veille Razzia », avec une
+# mention du propriétaire (notification e-mail et appli GitHub) ; l'issue se ferme seule quand tout est réglé.
+# L'état (problèmes en cours, déjà signalés) est gardé sur la branche « veille », modifiée seulement quand il change.
+name: Veille
+on:
+  schedule: [{ cron: '11,26,41,56 * * * *' }]
+  workflow_dispatch:
+concurrency: { group: veille, cancel-in-progress: false }
+permissions: { actions: read, contents: write, issues: write }
+jobs:
+  veille:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      TICK_KEY: ${{ secrets.TICK_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: État précédent
+        run: |
+          if git fetch -q origin veille; then git worktree add -q ../etat FETCH_HEAD; else git worktree add -q --orphan -b veille ../etat; fi
+      - id: veille
+        name: Contrôles et alertes
+        run: node src/cli/veille.ts ../etat/etat.json
+      - name: Enregistrement de l'état
+        if: steps.veille.outputs.changed == 'true'
+        run: |
+          cd ../etat
+          git config user.name "simbet-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add etat.json
+          git commit -qm "Veille : état du $(date -u +%FT%TZ)"
+          git push -q origin HEAD:veille || echo "état non enregistré (repris au passage suivant)"
