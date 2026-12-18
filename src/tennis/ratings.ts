@@ -114,8 +114,8 @@ export class Ratings {
     return eloP((a.elo + a.eloSurf) / 2, (b.elo + b.eloSurf) / 2);
   }
   /** Probabilité de victoire selon les notes de service et de retour (points indépendants). */
-  pointProb(a: Snapshot, b: Snapshot, surface: Surface, bo: 3 | 5): number {
-    return matchProb(this.servePoint(a, b, surface), this.servePoint(b, a, surface), bo);
+  pointProb(a: Snapshot, b: Snapshot, surface: Surface, bo: 3 | 5, short = false): number {
+    return matchProb(this.servePoint(a, b, surface), this.servePoint(b, a, surface), bo, short);
   }
 
   update(m: Match): void {

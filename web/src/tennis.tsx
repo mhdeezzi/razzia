@@ -25,7 +25,7 @@ export interface TennisPlayer {
 }
 interface Odds { at?: string; provider?: string; ml?: [number, number]; set1?: [number, number]; sets?: Array<{ line: number; home: number; away: number }>; totalGames?: Array<{ line: number; over: number; under: number }> }
 export interface TennisResult {
-  id: string; day: string; start: string; league: string; tourney: string; round: string; surface: string; indoor?: boolean; bestOf: 3 | 5;
+  id: string; day: string; start: string; league: string; tourney: string; round: string; surface: string; indoor?: boolean; bestOf: 3 | 5; format?: 'short';
   home: TennisPlayer; away: TennisPlayer; pHome: number; pAway: number;
   engine: { pHome: number; elo: number; point: number; factors: Array<{ key: string; label: string; z: number }>; marketWeight: number };
   market: { pHome?: number; pHomeOpen?: number; odds?: Odds; oddsOpen?: Odds; moves?: Array<{ at: string; ml: [number, number] }> };
@@ -902,7 +902,7 @@ function TennisResults({ r }: { r: TennisResult }) {
       <div className="res-head">
         <span className="slash">
           {r.tourney} · {ROUND_FR[r.round] ?? r.round} · {surfaceFr[r.surface] ?? r.surface}
-          {r.indoor ? ' (salle)' : ''} · {r.bestOf === 5 ? '3 sets gagnants' : '2 sets gagnants'} · {new Date(r.start).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+          {r.indoor ? ' (salle)' : ''} · {r.format === 'short' ? '3 sets gagnants, sets courts (4 jeux)' : r.bestOf === 5 ? '3 sets gagnants' : '2 sets gagnants'} · {new Date(r.start).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
         </span>
       </div>
       <TennisVerdict r={r} win={cats.flatMap((c) => c.items).find((o) => o.id === 'win')} />

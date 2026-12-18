@@ -56,9 +56,8 @@ async function simMatch(id: string, day: string) {
 
   // Tournoi : « ATP Brussels - SF » -> Brussels, demi-finale ; surface et format d'après TennisMyLife.
   const [lname, roundRaw = ''] = String(fiche.league).replace(/^ATP\s+/, '').split(' - ');
-  // Next Gen ATP Finals : sets courts (4 jeux, 3 sets gagnants). Le moteur ne joue que des sets à 6 jeux : pas de
-  // simulation plutôt qu'une simulation fausse (« au moins un set » n'y a pas le même sens).
-  if (/next\s*gen/i.test(String(fiche.league))) throw new Error('Next Gen ATP Finals : format en sets courts non simulé');
+  // Next Gen ATP Finals : sets courts (premier à 4 jeux, jeu décisif à 3-3, point décisif à 40-40), 3 sets gagnants.
+  const short = /next\s*gen/i.test(String(fiche.league));
   const tname = SLAM[lname] ?? lname;
   const same = (m: Match) => nameKey(m.tourney).includes(nameKey(tname)) || nameKey(tname).includes(nameKey(m.tourney));
   // Les cotes ne couvrent que le circuit principal : son tournoi d'abord, un Challenger du même nom seulement à défaut.
@@ -70,7 +69,7 @@ async function simMatch(id: string, day: string) {
   const recent = history.filter((m) => m.date <= day && Date.parse(day) - Date.parse(m.date) <= 10 * 86_400_000 && !m.qual);
   const bySurface = recent.reduce((c, m) => c.set(m.surface, (c.get(m.surface) ?? 0) + 1), new Map<Surface, number>());
   const surface: Surface = edition?.surface ?? [...bySurface].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'Hard';
-  const bestOf: 3 | 5 = SLAM[lname] ? 5 : (edition?.bo ?? 3);
+  const bestOf: 3 | 5 = SLAM[lname] || short ? 5 : (edition?.bo ?? 3);
   const current = edition && Date.parse(day) - Date.parse(edition.date) < 20 * 86_400_000 ? edition.tid : `${day}-${nameKey(tname)}`;
   const round = ROUND[roundRaw.trim()] ?? roundRaw.trim();
 
@@ -91,10 +90,10 @@ async function simMatch(id: string, day: string) {
   const since = `${+day.slice(0, 4) - 6}${day.slice(4)}`;
   const meets = played(key.home).filter((m) => (m.w.id === key.away || m.l.id === key.away) && m.date >= since && !m.walkover);
   const hw = meets.filter((m) => m.w.id === key.home).length, aw = meets.length - hw;
-  const eng = engineProb(R, A, B, surface, bestOf, { a: hw, b: aw });
+  const eng = engineProb(R, A, B, surface, bestOf, { a: hw, b: aw }, short);
   const pMarket = noVig(fiche.last?.ml), pOpen = noVig(fiche.first?.ml);
   const p = blend(eng.p, pMarket);
-  const sim = simulate({ pA: R.servePoint(A, B, surface), pB: R.servePoint(B, A, surface), bestOf, target: p, n, seed: Number(id) % 100_000 });
+  const sim = simulate({ pA: R.servePoint(A, B, surface), pB: R.servePoint(B, A, surface), bestOf, short, target: p, n, seed: Number(id) % 100_000 });
 
   // Chat noir : au moins 4 confrontations en 6 ans, dont 75 % ou plus gagnées par le même, avec 3 victoires d'avance.
   // Sur 2024-2025, le dominant a gagné 74 % de ces matchs quand le marché en attendait 69 % (127 matchs).
@@ -133,7 +132,7 @@ async function simMatch(id: string, day: string) {
   };
   const h2h = history.filter((m) => (m.w.id === key.home && m.l.id === key.away) || (m.w.id === key.away && m.l.id === key.home)).slice(-6).reverse().map((m) => ({ ...line(m, key.home) }));
   const result = {
-    sport: 'tennis', id, day, start: fiche.start, league: fiche.league, tourney: tname, round, surface, indoor: edition?.indoor, bestOf,
+    sport: 'tennis', id, day, start: fiche.start, league: fiche.league, tourney: tname, round, surface, indoor: edition?.indoor, bestOf, ...(short ? { format: 'short' } : {}),
     home: { ...player(fiche.home, key.home, A), ...(await photos(fiche.home, key.home)) },
     away: { ...player(fiche.away, key.away, B), ...(await photos(fiche.away, key.away)) },
     pHome: p, pAway: 1 - p,
@@ -146,5 +145,5 @@ async function simMatch(id: string, day: string) {
     meta: { builtAt: new Date().toISOString(), matchesUsed: history.length, n },
   };
   writeFileSync(join(out, `${id}.json`), JSON.stringify(result));
-  console.log(`${fiche.home} - ${fiche.away} (${tname} ${round}, ${surface}, ${bestOf} sets) : moteur ${(100 * eng.p).toFixed(1)} %, marché ${pMarket ? (100 * pMarket).toFixed(1) : '-'} %, Razzia ${(100 * p).toFixed(1)} % | simulé ${(100 * sim.win).toFixed(1)} %, au moins un set ${(100 * sim.atLeast1[0]).toFixed(1)} / ${(100 * sim.atLeast1[1]).toFixed(1)} %`);
+  console.log(`${fiche.home} - ${fiche.away} (${tname} ${round}, ${surface}, ${bestOf} sets${short ? ' courts' : ''}) : moteur ${(100 * eng.p).toFixed(1)} %, marché ${pMarket ? (100 * pMarket).toFixed(1) : '-'} %, Razzia ${(100 * p).toFixed(1)} % | simulé ${(100 * sim.win).toFixed(1)} %, au moins un set ${(100 * sim.atLeast1[0]).toFixed(1)} / ${(100 * sim.atLeast1[1]).toFixed(1)} %`);
 }

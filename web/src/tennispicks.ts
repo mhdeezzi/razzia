@@ -108,7 +108,8 @@ export function buildTennisCategories(r: TennisResult): Category[] {
     if (!sg) return undefined;
     const needW = r.bestOf === 5 ? 3 : 2;
     const sets = (k: string, who: 'fav' | 'dog') => { const [a, b] = k.split('-').map(Number); const mine = (side === 'home') === (who === 'fav') ? a : b; return mine; };
-    const lines = r.bestOf === 5 ? [26.5, 28.5, 30.5, 32.5, 34.5, 36.5, 38.5, 40.5] : [16.5, 17.5, 18.5, 19.5, 20.5, 21.5, 22.5, 23.5, 24.5, 26.5];
+    // Sets courts (Next Gen) : 12 à 35 jeux par match.
+    const lines = r.format === 'short' ? [15.5, 16.5, 17.5, 18.5, 19.5, 20.5, 21.5, 22.5, 23.5, 24.5, 25.5, 26.5, 27.5] : r.bestOf === 5 ? [26.5, 28.5, 30.5, 32.5, 34.5, 36.5, 38.5, 40.5] : [16.5, 17.5, 18.5, 19.5, 20.5, 21.5, 22.5, 23.5, 24.5, 26.5];
     const legs = [
       { k: 'win', base: winP, ok: (k: string) => sets(k, 'fav') === needW, name: `${fav.name} gagne`, bet: { kind: 'win' as const, side } },
       { k: 'set', base: r.sim.atLeast1[i], ok: (k: string) => sets(k, 'fav') >= 1, name: `${fav.name} gagne au moins un set`, bet: { kind: 'sets' as const, side, need: 1 } },

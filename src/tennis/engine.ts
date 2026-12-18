@@ -34,9 +34,10 @@ const layoff = (s: Snapshot) => (s.daysOff > 45 && s.daysOff < 999 ? 1 : 0);
 export interface Factor { key: string; label: string; z: number } // z : apport en logit pour le joueur A
 export interface EnginePrediction { p: number; elo: number; point: number; factors: Factor[] }
 
-/** Probabilité que A batte B selon le moteur seul, avec l'apport de chaque ingrédient (h2h : victoires de chacun). */
-export function engineProb(R: Ratings, a: Snapshot, b: Snapshot, surface: Surface, bestOf: 3 | 5, h2h = { a: 0, b: 0 }): EnginePrediction {
-  const elo = R.eloProb(a, b), point = R.pointProb(a, b, surface, bestOf);
+/** Probabilité que A batte B selon le moteur seul, avec l'apport de chaque ingrédient (h2h : victoires de chacun).
+ * `short` : sets courts (Next Gen ATP Finals), le service-retour est lu sur ce format. */
+export function engineProb(R: Ratings, a: Snapshot, b: Snapshot, surface: Surface, bestOf: 3 | 5, h2h = { a: 0, b: 0 }, short = false): EnginePrediction {
+  const elo = R.eloProb(a, b), point = R.pointProb(a, b, surface, bestOf, short);
   const factors: Factor[] = [
     { key: 'elo', label: 'Niveau (Elo général et surface)', z: WEIGHTS.elo * Lg(elo) },
     { key: 'point', label: 'Service et retour', z: WEIGHTS.point * Lg(point) },
