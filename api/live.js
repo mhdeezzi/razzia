@@ -602,7 +602,29 @@ async function refreshKeys() {
     return false;
   }
 }
+function pageUrl(url) {
+  const u = new URL(url);
+  if (u.pathname === "/api/data/matchDetails") return `${ORIGIN}/match/${encodeURIComponent(u.searchParams.get("matchId") ?? "")}`;
+  if (u.pathname === "/api/data/leagues") {
+    const season = u.searchParams.get("season");
+    return `${ORIGIN}/leagues/${encodeURIComponent(u.searchParams.get("id") ?? "")}/overview/x${season ? `?season=${encodeURIComponent(season)}` : ""}`;
+  }
+  return void 0;
+}
+function nextData(html) {
+  const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+  return m ? JSON.parse(m[1])?.props?.pageProps : void 0;
+}
+async function fromPage(url, timeoutMs) {
+  const r = await fetch(url, { headers: { "User-Agent": UA, Accept: "text/html" }, redirect: "follow", signal: AbortSignal.timeout(timeoutMs) });
+  if (!r.ok) return new Response("{}", { status: r.status, headers: { "content-type": "application/json" } });
+  const d = nextData(await r.text());
+  const ok = d && (d.content || d.header || d.fixtures || d.allAvailableSeasons);
+  return new Response(ok ? JSON.stringify(d) : "{}", { status: ok ? 200 : 404, headers: { "content-type": "application/json" } });
+}
 async function fotmobFetch(url, timeoutMs) {
+  const page = pageUrl(url);
+  if (page) return fromPage(page, Math.max(timeoutMs, 2e4));
   for (let i = 0; ; i++) {
     const r = await fetch(url, { headers: { "User-Agent": UA, Accept: "application/json", "x-mas": xmas(url) }, signal: AbortSignal.timeout(timeoutMs) });
     if (r.status !== 401 || i > 0) return r;
