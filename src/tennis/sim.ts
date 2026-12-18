@@ -4,8 +4,7 @@
 // 1,05 au set, la valeur qui reproduit les vrais taux « au moins un set / deux sets » (2024-2025).
 // La force est calée pour que la victoire moyenne égale la probabilité visée (moteur + marché).
 import { Rng } from '../core/rng.ts';
-import { hold, match as matchProb, seriesWin, set as setProb, tiebreak } from './score.ts';
-void setProb;
+import { hold, match as matchProb, seriesWin, set as setProb, setGames, tbAt, tiebreak } from './score.ts';
 
 export const FORM_SD = 0.165;
 
@@ -31,8 +30,10 @@ const NODES12 = (() => {
   for (let i = 0; i < n; i++) { const z = -3 + (6 * (i + 0.5)) / n, w = Math.exp((-z * z) / 2); xs.push([z, w]); t += w; }
   return xs.map(([z, w]) => [z, w / t] as [number, number]);
 })();
-/** Set gagné par A (A sert le premier jeu), en tableaux plutôt qu'en dictionnaire : appelé des milliers de fois au calage. */
-function setFast(pA: number, pB: number, tb = 7): number {
+/** Set gagné par A (A sert le premier jeu), en tableaux plutôt qu'en dictionnaire : appelé des milliers de fois au calage.
+ * `short` : set court (4 jeux, jeu décisif à 3-3, point décisif à 40-40). */
+function setFast(pA: number, pB: number, tb = 7, short = false): number {
+  if (short) return setProb(pA, pB, tb, true);
   const hA = hold(pA), hB = hold(pB);
   const P = new Float64Array(64);
   P[0] = 1;
@@ -55,31 +56,31 @@ function setFast(pA: number, pB: number, tb = 7): number {
 }
 
 /** Match gagné par A, chaque set ayant sa propre variation de forme (sets indépendants à forme du jour donnée). */
-function matchWithSetNoise(pa: number, pb: number, bestOf: 3 | 5, ss: number): number {
-  if (!ss) return matchProb(pa, pb, bestOf);
+function matchWithSetNoise(pa: number, pb: number, bestOf: 3 | 5, ss: number, short = false): number {
+  if (!ss) return matchProb(pa, pb, bestOf, short);
   let s = 0, last = 0;
   for (const [z, w] of NODES12) {
     const a = Sg(Lg(pa) + ss * z), b = Sg(Lg(pb) - ss * z);
-    const sx = (setFast(a, b) + 1 - setFast(b, a)) / 2;
+    const sx = (setFast(a, b, 7, short) + 1 - setFast(b, a, 7, short)) / 2;
     s += w * sx;
-    last += w * (bestOf === 5 ? (setFast(a, b, 10) + 1 - setFast(b, a, 10)) / 2 : sx);
+    last += w * (bestOf === 5 && !short ? (setFast(a, b, 10) + 1 - setFast(b, a, 10)) / 2 : sx);
   }
   return seriesWin(s, last, bestOf);
 }
 
 /** Victoire moyenne de A sur toutes les formes du jour. */
-export function expectedWin(pA: number, pB: number, bestOf: 3 | 5, sd = FORM_SD): number {
+export function expectedWin(pA: number, pB: number, bestOf: 3 | 5, sd = FORM_SD, short = false): number {
   let e = 0;
-  for (const [z, w] of NODES) e += w * matchWithSetNoise(Sg(Lg(pA) + sd * z), Sg(Lg(pB) - sd * z), bestOf, SET_SD);
+  for (const [z, w] of NODES) e += w * matchWithSetNoise(Sg(Lg(pA) + sd * z), Sg(Lg(pB) - sd * z), bestOf, SET_SD, short);
   return e;
 }
 
 /** Décale les points de service (+d pour A, -d pour B, en logit) pour que la victoire moyenne de A vaille `target`. */
-export function calibrate(pA: number, pB: number, bestOf: 3 | 5, target: number, sd = FORM_SD): { pA: number; pB: number } {
+export function calibrate(pA: number, pB: number, bestOf: 3 | 5, target: number, sd = FORM_SD, short = false): { pA: number; pB: number } {
   let lo = -3, hi = 3;
   for (let i = 0; i < 40; i++) {
     const d = (lo + hi) / 2;
-    if (expectedWin(Sg(Lg(pA) + d), Sg(Lg(pB) - d), bestOf, sd) < target) lo = d;
+    if (expectedWin(Sg(Lg(pA) + d), Sg(Lg(pB) - d), bestOf, sd, short) < target) lo = d;
     else hi = d;
   }
   const d = (lo + hi) / 2;
@@ -126,8 +127,8 @@ interface Log {
 }
 
 /** Joue un match point par point ; renvoie les sets et les jeux de chacun. */
-function play(rng: Rng, pa: number, pb: number, bestOf: 3 | 5, log?: Log): { sa: number; sb: number; ga: number; gb: number; tb: number; first: number } {
-  const need = bestOf === 5 ? 3 : 2;
+function play(rng: Rng, pa: number, pb: number, bestOf: 3 | 5, log?: Log, short = false): { sa: number; sb: number; ga: number; gb: number; tb: number; first: number } {
+  const need = bestOf === 5 ? 3 : 2, G = setGames(short), T = tbAt(short);
   let sa = 0, sb = 0, ga = 0, gb = 0, tb = 0, first = -1;
   let aServes = rng.next() < 0.5;
   const pa0 = pa, pb0 = pb;
@@ -140,9 +141,9 @@ function play(rng: Rng, pa: number, pb: number, bestOf: 3 | 5, log?: Log): { sa:
       pb = Sg(Lg(pb0) - e);
     }
     for (;;) {
-      if (a === 6 && b === 6) {
+      if (a === T && b === T) {
         // Jeu décisif à 7 points (10 dans le set décisif d'un Grand Chelem), services alternés tous les deux points.
-        const to = decisive && bestOf === 5 ? 10 : 7;
+        const to = decisive && bestOf === 5 && !short ? 10 : 7;
         let x = 0, y = 0, k = 0;
         const startA = aServes;
         for (;;) {
@@ -166,20 +167,20 @@ function play(rng: Rng, pa: number, pb: number, bestOf: 3 | 5, log?: Log): { sa:
       let w = 0, l = 0;
       const sv = aServes ? 0 : 1;
       for (;;) {
-        // Balle de break : le relanceur gagne le jeu s'il gagne ce point.
-        const bp = l >= 3 && l > w;
+        // Balle de break : le relanceur gagne le jeu s'il gagne ce point (point décisif à 40-40 en sets courts).
+        const bp = l >= 3 && (l > w || (short && l === w));
         if (log && bp) log.bp[1 - sv]++;
         const won = rng.next() < p;
         if (won) w++;
         else l++;
         if (log) { log.srvPts[sv]++; if (won) log.srvWon[sv]++; if (bp && !won) log.bpWon[1 - sv]++; }
-        if ((w >= 4 || l >= 4) && Math.abs(w - l) >= 2) break;
+        if (short ? w === 4 || l === 4 : (w >= 4 || l >= 4) && Math.abs(w - l) >= 2) break;
       }
       if ((w > l) === aServes) a++;
       else b++;
       log?.games.push({ s: sa + sb, a, b, srv: sv, ...(w < l ? { brk: 1 as const } : {}) });
       aServes = !aServes;
-      if ((a >= 6 || b >= 6) && Math.abs(a - b) >= 2) break;
+      if ((a >= G || b >= G) && Math.abs(a - b) >= 2) break;
     }
     ga += a; gb += b;
     if (a > b) sa++;
@@ -189,9 +190,10 @@ function play(rng: Rng, pa: number, pb: number, bestOf: 3 | 5, log?: Log): { sa:
   return { sa, sb, ga, gb, tb, first };
 }
 
-export function simulate(opts: { pA: number; pB: number; bestOf: 3 | 5; target?: number; n?: number; seed?: number; formSd?: number }): SimResult {
-  const n = opts.n ?? 25000, sd = opts.formSd ?? FORM_SD;
-  const { pA, pB } = opts.target != null ? calibrate(opts.pA, opts.pB, opts.bestOf, opts.target, sd) : { pA: opts.pA, pB: opts.pB };
+/** `short` : sets courts (Next Gen ATP Finals). */
+export function simulate(opts: { pA: number; pB: number; bestOf: 3 | 5; short?: boolean; target?: number; n?: number; seed?: number; formSd?: number }): SimResult {
+  const n = opts.n ?? 25000, sd = opts.formSd ?? FORM_SD, short = !!opts.short;
+  const { pA, pB } = opts.target != null ? calibrate(opts.pA, opts.pB, opts.bestOf, opts.target, sd, short) : { pA: opts.pA, pB: opts.pB };
   const seed = opts.seed ?? 1;
   const scores: Record<string, number> = {};
   const sgRaw: Record<string, Record<number, number>> = {};
@@ -203,7 +205,7 @@ export function simulate(opts: { pA: number; pB: number; bestOf: 3 | 5; target?:
     // Un générateur par match simulé : n'importe lequel se rejoue à l'identique (match typique).
     const rng = simRng(seed, i);
     const e = rng.normal(0, sd);
-    const r = play(rng, Sg(Lg(pA) + e), Sg(Lg(pB) - e), opts.bestOf);
+    const r = play(rng, Sg(Lg(pA) + e), Sg(Lg(pB) - e), opts.bestOf, undefined, short);
     setsA[i] = r.sa; setsB[i] = r.sb; tbA[i] = r.tb ? 1 : 0; form[i] = e;
     const k = `${r.sa}-${r.sb}`;
     scores[k] = (scores[k] ?? 0) + 1;
@@ -234,7 +236,8 @@ export function simulate(opts: { pA: number; pB: number; bestOf: 3 | 5; target?:
   // La victoire et les jeux décisifs ne bougent pas : une part des victoires sans perdre de set passe aux victoires
   // avec un set perdu.
   const pFav = Math.max(opts.target ?? win / n, 1 - (opts.target ?? win / n));
-  const bump = (opts.bestOf === 5 ? DOG_SET_BO5 : DOG_SET_BO3) * Math.max(0, 1 - Math.abs(pFav - 0.85) / 0.15);
+  // Pas de correction en sets courts : apprise sur des sets à 6 jeux, sans données pour ce format.
+  const bump = short ? 0 : (opts.bestOf === 5 ? DOG_SET_BO5 : DOG_SET_BO3) * Math.max(0, 1 - Math.abs(pFav - 0.85) / 0.15);
   const at1: [number, number] = [a1 / n, b1 / n], straight: [number, number] = [aS / n, bS / n];
   const dog = favA ? 1 : 0, fav = 1 - dog;
   if (bump > 0 && at1[dog] > 0 && at1[dog] < 1) {
@@ -257,7 +260,7 @@ export function simulate(opts: { pA: number; pB: number; bestOf: 3 | 5; target?:
     scoreGames[k] = Object.fromEntries(Object.entries(h).map(([g, c]) => [g, +((c / tot) * scores[k]).toFixed(5)]));
   }
   const typical = typicalMatch({
-    pA, pB, bestOf: opts.bestOf, sd, seed, favA, scores: Object.fromEntries(Object.entries(scores).map(([k, v]) => [k, v * n])), setsA, setsB, games: games0, diff, form, tbA,
+    pA, pB, bestOf: opts.bestOf, short, sd, seed, favA, scores: Object.fromEntries(Object.entries(scores).map(([k, v]) => [k, v * n])), setsA, setsB, games: games0, diff, form, tbA,
     pDogSet: at1[dog], pTb: tbs / n,
   });
   return {
@@ -287,7 +290,7 @@ const simRng = (seed: number, i: number) => new Rng((Math.imul(seed >>> 0, 0x85e
  * la plus fréquente du favori, presque toujours 6-3 6-4, même quand l'outsider prenait un set une fois sur deux.)
  */
 function typicalMatch(o: {
-  pA: number; pB: number; bestOf: 3 | 5; sd: number; seed: number; favA: boolean; scores: Record<string, number>;
+  pA: number; pB: number; bestOf: 3 | 5; short: boolean; sd: number; seed: number; favA: boolean; scores: Record<string, number>;
   setsA: Int8Array; setsB: Int8Array; games: number[]; diff: number[]; form: Float32Array; tbA: Int8Array; pDogSet: number; pTb: number;
 }): TypicalMatch {
   const n = o.setsA.length;
@@ -319,7 +322,7 @@ function typicalMatch(o: {
   const rng = simRng(o.seed, best);
   const e = rng.normal(0, o.sd);
   const log: Log = { games: [], srvPts: [0, 0], srvWon: [0, 0], bp: [0, 0], bpWon: [0, 0] };
-  const r = play(rng, Sg(Lg(o.pA) + e), Sg(Lg(o.pB) - e), o.bestOf, log);
+  const r = play(rng, Sg(Lg(o.pA) + e), Sg(Lg(o.pB) - e), o.bestOf, log, o.short);
   // Chance de victoire de A après chaque jeu, en moyenne sur les formes du jour (comme la probabilité affichée).
   const sets: Array<[number, number]> = [];
   let sa = 0, sb = 0;
@@ -341,17 +344,17 @@ function typicalMatch(o: {
 }
 
 /** Chance de victoire de A à un moment du match (sets, jeux du set en cours, A sert le jeu suivant), sur les formes du jour. */
-function winFrom(o: { pA: number; pB: number; bestOf: 3 | 5; sd: number }, sa: number, sb: number, a: number, b: number, aServes: boolean): number {
-  const need = o.bestOf === 5 ? 3 : 2;
+function winFrom(o: { pA: number; pB: number; bestOf: 3 | 5; short: boolean; sd: number }, sa: number, sb: number, a: number, b: number, aServes: boolean): number {
+  const need = o.bestOf === 5 ? 3 : 2, G = setGames(o.short), T = tbAt(o.short);
   let tot = 0;
   for (const [z, w] of NODES) {
     const pa = Sg(Lg(o.pA) + o.sd * z), pb = Sg(Lg(o.pB) - o.sd * z);
-    const ha = hold(pa), hb = hold(pb);
+    const ha = hold(pa, o.short), hb = hold(pb, o.short);
     const setP = (to: number) => {
       const memo = new Map<string, number>();
       const go = (x: number, y: number, srvA: boolean): number => {
-        if (x === 6 && y === 6) return srvA ? tiebreak(pa, pb, to) : 1 - tiebreak(pb, pa, to);
-        if ((x >= 6 || y >= 6) && Math.abs(x - y) >= 2) return x > y ? 1 : 0;
+        if (x === T && y === T) return srvA ? tiebreak(pa, pb, to) : 1 - tiebreak(pb, pa, to);
+        if ((x >= G || y >= G) && Math.abs(x - y) >= 2) return x > y ? 1 : 0;
         const k = `${x},${y},${+srvA}`;
         const m = memo.get(k);
         if (m != null) return m;
@@ -362,7 +365,7 @@ function winFrom(o: { pA: number; pB: number; bestOf: 3 | 5; sd: number }, sa: n
       };
       return go;
     };
-    const normal = setP(7), last = o.bestOf === 5 ? setP(10) : normal;
+    const normal = setP(7), last = o.bestOf === 5 && !o.short ? setP(10) : normal;
     const sAvg = (normal(0, 0, true) + normal(0, 0, false)) / 2, lAvg = (last(0, 0, true) + last(0, 0, false)) / 2;
     const series = (i: number, j: number): number => {
       if (i === need) return 1;

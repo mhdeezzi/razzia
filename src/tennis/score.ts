@@ -2,11 +2,18 @@
 // match. Sert à caler la force des joueurs avant la simulation et à lire vite une prévision.
 //   pA, pB : probabilité que A (resp. B) gagne un point sur son propre service.
 
-/** A tient son service (jeu classique, avantage). */
-export function hold(p: number): number {
+/** A tient son service : jeu classique (avantage) ou, `noAd`, point décisif à 40-40 (premier à 4 points). */
+export function hold(p: number, noAd = false): number {
   const q = 1 - p;
-  return p ** 4 * (1 + 4 * q + 10 * q * q) + (20 * p ** 3 * q ** 3 * p * p) / (1 - 2 * p * q);
+  return p ** 4 * (1 + 4 * q + 10 * q * q) + (noAd ? 20 * p ** 3 * q ** 3 * p : (20 * p ** 3 * q ** 3 * p * p) / (1 - 2 * p * q));
 }
+
+/**
+ * Format du match. `short` : sets courts du Next Gen ATP Finals (premier à 4 jeux, jeu décisif à 3-3, point décisif à
+ * 40-40, 3 sets gagnants, pas de super jeu décisif dans le dernier set).
+ */
+export const setGames = (short = false) => (short ? 4 : 6);
+export const tbAt = (short = false) => (short ? 3 : 6);
 
 /**
  * A gagne un tie-break à `to` points (7, ou 10 pour le super tie-break), A sert le premier point, puis les services
@@ -36,31 +43,30 @@ export function tiebreak(pA: number, pB: number, to = 7): number {
   return total + tie * (both / (both + none));
 }
 
-/** A gagne un set (jeu décisif à 6-6, à `tb` points ; A sert le premier jeu). */
-export function set(pA: number, pB: number, tb = 7): number {
-  const hA = hold(pA), hB = hold(pB);
-  const P = new Map<string, number>([['0,0', 1]]);
-  let total = 0;
-  for (let n = 0; n < 12; n++) {
-    for (let a = 0; a <= n; a++) {
-      const b = n - a, pr = P.get(`${a},${b}`);
-      if (!pr) continue;
-      if ((a === 6 && b <= 4) || (b === 6 && a <= 4) || a === 7 || b === 7) continue;
-      const w = n % 2 === 0 ? hA : 1 - hB; // A sert les jeux pairs
-      const na = a + 1, nb = b + 1;
-      if ((na === 6 && b <= 4) || (na === 7 && b === 5)) total += pr * w;
-      else P.set(`${na},${b}`, (P.get(`${na},${b}`) ?? 0) + pr * w);
-      if (!((nb === 6 && a <= 4) || (nb === 7 && a === 5))) P.set(`${a},${nb}`, (P.get(`${a},${nb}`) ?? 0) + pr * (1 - w));
-    }
-  }
-  return total + (P.get('6,6') ?? 0) * tiebreak(pA, pB, tb);
+/** A gagne un set (jeu décisif à 6-6, à `tb` points ; A sert le premier jeu). `short` : set court (4 jeux, décisif à 3-3). */
+export function set(pA: number, pB: number, tb = 7, short = false): number {
+  const hA = hold(pA, short), hB = hold(pB, short), G = setGames(short), T = tbAt(short);
+  const memo = new Map<number, number>();
+  // Jeux (a, b), A sert les jeux pairs : set gagné à G jeux avec deux d'écart, jeu décisif à T-T.
+  const go = (a: number, b: number): number => {
+    if (a >= G && a - b >= 2) return 1;
+    if (b >= G && b - a >= 2) return 0;
+    if (a === T && b === T) return (a + b) % 2 === 0 ? tiebreak(pA, pB, tb) : 1 - tiebreak(pB, pA, tb);
+    const k = a * 32 + b, m = memo.get(k);
+    if (m != null) return m;
+    const w = (a + b) % 2 === 0 ? hA : 1 - hB;
+    const v = w * go(a + 1, b) + (1 - w) * go(a, b + 1);
+    memo.set(k, v);
+    return v;
+  };
+  return go(0, 0);
 }
 
-/** A gagne le match en 2 ou 3 sets gagnants ; set décisif avec super tie-break à 10 points en Grand Chelem. */
-export function match(pA: number, pB: number, bestOf: 3 | 5): number {
+/** A gagne le match en 2 ou 3 sets gagnants ; set décisif avec super tie-break à 10 points en Grand Chelem (pas en sets courts). */
+export function match(pA: number, pB: number, bestOf: 3 | 5, short = false): number {
   // Le serveur du premier jeu de chaque set dépend du set d'avant : la moyenne des deux ordres suffit ici.
-  const s = (set(pA, pB) + 1 - set(pB, pA)) / 2;
-  const last = bestOf === 5 ? (set(pA, pB, 10) + 1 - set(pB, pA, 10)) / 2 : s;
+  const s = (set(pA, pB, 7, short) + 1 - set(pB, pA, 7, short)) / 2;
+  const last = bestOf === 5 && !short ? (set(pA, pB, 10) + 1 - set(pB, pA, 10)) / 2 : s;
   return seriesWin(s, last, bestOf);
 }
 
