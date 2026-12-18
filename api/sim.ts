@@ -237,8 +237,8 @@ async function health(): Promise<Response> {
   const slate = await gh(`/contents/slate.json?ref=donnees-foot`, { headers: { Accept: 'application/vnd.github.raw+json' } })
     .then((r) => (r.ok ? r.json() : {}))
     .catch(() => ({}));
-  const [stats, odds, b1, b2, b3] = await Promise.all([
-    branchAt('donnees-stats'), lastOk('cotes-tennis.yml'), lastOk('bilan.yml'), lastOk('bilan-tennis.yml'), lastOk('bilan-foot.yml'),
+  const [stats, odds, b1, b2, b3, veille] = await Promise.all([
+    branchAt('donnees-stats'), lastOk('cotes-tennis.yml'), lastOk('bilan.yml'), lastOk('bilan-tennis.yml'), lastOk('bilan-foot.yml'), lastOk('veille.yml'),
   ]);
   add('Stats NBA (Mac, chaque jour)', age(stats), 30);
   add('Programme foot', age((slate as any).at), 3);
@@ -247,6 +247,8 @@ async function health(): Promise<Response> {
   add('Bilan NBA (et horloge)', age(b1), 1);
   add('Bilan tennis', age(b2), 1);
   add('Bilan foot', age(b3), 1);
+  // Robot de veille (GitHub, toutes les 15 min) : surveillé à son tour par le service extérieur qui lit cette page.
+  add('Robot de veille', age(veille), 0.75);
   for (const [name, wf] of [['Simulations NBA', WORKFLOW], ['Simulations tennis', 'simulate-tennis.yml'], ['Simulations foot', 'simulate-foot.yml']]) {
     const r = await gh(`/actions/workflows/${wf}/runs?per_page=50`);
     if (!r.ok) {
