@@ -27,8 +27,25 @@
     <meta name="twitter:description" content="Chaque match NBA et ATP rejoué 25 000 fois. Suis ton ticket en direct." />
     <meta name="twitter:image" content="https://razzia.me/og.png?v=5" />
     <title>Razzia | Simulations NBA</title>
+    <!-- Téléphone à l'horizontale : le site n'est pas affiché, un écran demande de le remettre droit (le navigateur ne
+         permet pas de bloquer la rotation ; l'appli installée, elle, reste en portrait grâce au manifeste). -->
+    <style>
+      #portrait { display: none; }
+      @media (orientation: landscape) and (max-height: 500px) and (hover: none) and (pointer: coarse) {
+        #portrait { display: flex; position: fixed; inset: 0; z-index: 2147483647; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+          background: #08080a; color: #f2f2f2; font: 600 17px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; text-align: center; padding: 24px; }
+        #portrait svg { width: 44px; height: 44px; opacity: .85; }
+        #portrait small { font-weight: 400; color: #9a9aa0; font-size: 14px; }
+        #root { display: none; }
+        html, body { overflow: hidden; }
+      }
+    </style>
   </head>
   <body>
+    <div id="portrait" role="alert">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18.5h2"/></svg>
+      <div>Remets ton téléphone à la verticale<br /><small>Razzia s'utilise en mode portrait.</small></div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
