@@ -241,7 +241,7 @@ async function health(): Promise<Response> {
   const [stats, odds, b1, b2, b3, veille] = await Promise.all([
     branchAt('donnees-stats'), lastOk('cotes-tennis.yml'), lastOk('bilan.yml'), lastOk('bilan-tennis.yml'), lastOk('bilan-foot.yml'), lastOk('veille.yml'),
   ]);
-  add('Stats NBA (Mac, chaque jour)', age(stats), 30);
+  add('Stats NBA (Mac, chaque jour)', age(stats), 48); // une journée Mac éteint tolérée
   add('Programme foot', age((slate as any).at), 3);
   add('Cotes ATP', age(odds), 3);
   // Les bilans sont relancés par l'horloge toutes les 14 min : un bilan vieux d'une heure veut dire horloge arrêtée.
