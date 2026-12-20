@@ -2,7 +2,7 @@
 // ou en combiné avec une mise, les tickets en cours et terminés (chaque sélection cochée quand elle passe), le bilan.
 // Réservée aux comptes : les tickets sont enregistrés dans le compte. Sans compte, la page invite à se connecter.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { ArrowDown, ArrowRight, ArrowUp, Basketball, ChartLineUp, CheckCircle, Clock, Lightning, ListChecks, Minus, Plus, Prohibit, ShareNetwork, Stack, TennisBall, ThumbsDown, ThumbsUp, Ticket as TicketIcon, Trash, X } from '@phosphor-icons/react';
+import { ArrowDown, ArrowRight, ArrowUp, Basketball, ChartLineUp, CheckCircle, Clock, Lightning, ListChecks, Minus, Plus, Prohibit, ShareNetwork, SoccerBall, Stack, TennisBall, ThumbsDown, ThumbsUp, Ticket as TicketIcon, Trash, X } from '@phosphor-icons/react';
 import { useAuth } from './auth.ts';
 import { supabase } from './supabase.ts';
 import { isRefunded,
@@ -286,7 +286,7 @@ function TicketCard({ t, live, isNew, owner, demo, i = 0 }: { t: Ticket; live: R
   const canComplete = !demo && owner && t.kind === 'simple' && t.status === 'pending' && (state === 'pending' || state === 'live');
   const complete = () => {
     completing.set({ id: t.id, stake: t.stake, odds: t.odds, matches: t.legs.map(matchKey) });
-    navigate(t.legs[0]?.sport === 'atp' ? '/tennis' : t.legs[0]?.sport === 'nba' ? '/basket' : '/');
+    navigate(t.legs[0]?.sport === 'atp' ? '/tennis' : t.legs[0]?.sport === 'nba' ? '/basket' : '/foot');
   };
   return (
     <article className={`tk ${state}${isNew ? ' is-new' : ''}`} style={{ '--i': i } as CSSProperties}>
@@ -298,10 +298,10 @@ function TicketCard({ t, live, isNew, owner, demo, i = 0 }: { t: Ticket; live: R
       <ol className="tk-legs">
         {t.legs.map((l, k) => (
           <li key={l.key} className={ls[k]}>
-            <span className={`tk-sport ${l.sport}`}>{l.sport === 'nba' ? <Basketball size={22} weight="fill" /> : <TennisBall size={22} weight="fill" />}</span>
+            <span className={`tk-sport ${l.sport}`}>{l.sport === 'nba' ? <Basketball size={22} weight="fill" /> : l.sport === 'foot' ? <SoccerBall size={22} weight="fill" /> : <TennisBall size={22} weight="fill" />}</span>
             <div className="tk-leg-main">
               <span className="tk-comp">
-                {l.sport === 'nba' ? 'NBA' : 'ATP'} · {demo ? 'ce soir' : l.note ?? when(l.start)}
+                {l.sport === 'nba' ? 'NBA' : l.sport === 'foot' ? 'Foot' : 'ATP'} · {demo ? 'ce soir' : l.note ?? when(l.start)}
               </span>
               <b className="tk-match">
                 {l.match.awayName} - {l.match.homeName}
@@ -566,7 +566,7 @@ function SlipLeg({ l, clash, shut, stake, best }: { l: Leg; clash: boolean; shut
           {l.title}
         </Link>
         <span>
-          {l.sport === 'nba' ? <Basketball size={13} /> : <TennisBall size={13} />} {l.match.awayName} – {l.match.homeName} · {whenShort(l.start)}
+          {l.sport === 'nba' ? <Basketball size={13} /> : l.sport === 'foot' ? <SoccerBall size={13} /> : <TennisBall size={13} />} {l.match.awayName} – {l.match.homeName} · {whenShort(l.start)}
         </span>
         {shut && <span className="slip-leg-shut">Match commencé ou plus proposé</span>}
         {!shut && l.bet.kind === 'pts' && l.dist && l.bet.line != null && <PtsTune l={l} />}

@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import type { Outcome } from './picks.ts';
 import { supabase } from './supabase.ts';
+import { marketById } from '../../src/foot/markets.ts';
 
 // void : pari remboursé (joueur qui n'a pas joué), compté à la cote 1 dans le ticket.
 export type LegStatus = 'pending' | 'live' | 'won' | 'lost' | 'void';
@@ -13,10 +14,10 @@ export const final = (s?: LegStatus): s is 'won' | 'lost' | 'void' => s === 'won
 
 export interface Leg {
   key: string; // match + pari : un même pari n'est qu'une fois dans le ticket
-  sport: 'nba' | 'atp';
+  sport: 'nba' | 'atp' | 'foot';
   date: string; // jour du match (NBA : date à New York ; tennis : jour du programme)
   start: string; // heure du match (ISO)
-  match: { id?: string; home: string; away: string; homeName: string; awayName: string };
+  match: { id?: string; lg?: number; home: string; away: string; homeName: string; awayName: string };
   title: string;
   odds?: number; // cote du bookmaker au moment de l'ajout (modifiable dans le ticket), sinon cote juste
   fair: boolean; // true : cote juste (aucune cote publiée)
@@ -286,6 +287,21 @@ function ptsStatus(leg: Leg, nba?: NbaFinal, box?: BoxLine[]): LegStatus {
 }
 interface AtpFinal { state: 'pre' | 'in' | 'post'; sets: { home: number; away: number }; winner?: 'home' | 'away'; ended?: 'final' | 'retired' | 'walkover'; games?: number }
 
+interface FootFinal { state: 'pre' | 'in' | 'post'; score?: [number, number]; et?: boolean }
+/** Pari foot, d'après le score des 90 minutes. Match allé en prolongation : le score des 90 minutes était un nul, mais
+ * lequel ? Le pari est réglé s'il gagne (ou perd) quel que soit le nul, sinon remboursé. */
+export function footStatus(leg: Leg, f?: FootFinal): LegStatus {
+  if (!f || f.state === 'pre') return 'pending';
+  if (f.state !== 'post' || !f.score) return 'live';
+  const id = leg.bet.market ?? '';
+  const ex = /^exact-(\d+)-(\d+)$/.exec(id);
+  const wins = (h: number, a: number) => (ex ? +ex[1] === h && +ex[2] === a : !!marketById.get(id)?.win(Math.min(h, 10), Math.min(a, 10)));
+  if (!ex && !marketById.has(id)) return 'void';
+  if (!f.et) return wins(f.score[0], f.score[1]) ? 'won' : 'lost';
+  const draws = Array.from({ length: 8 }, (_, k) => wins(k, k));
+  return draws.every(Boolean) ? 'won' : draws.every((x) => !x) ? 'lost' : 'void';
+}
+
 /** Issue d'un pari d'après le score : gagné, perdu, ou pas encore joué / en cours. */
 export function statusOf(leg: Leg, nba?: NbaFinal, atp?: AtpFinal): LegStatus {
   const other = leg.bet.side === 'home' ? 'away' : 'home';
@@ -344,6 +360,18 @@ export async function fetchStatuses(legs: Leg[]): Promise<Record<string, LegStat
       /* idem */
     }
   }
+  // Foot : scores croisés Flashscore et ESPN (service des scores), pour les matchs commencés.
+  const footGames = new Map<string, FootFinal>();
+  const foot = legs.filter((l) => l.sport === 'foot' && l.match.id && l.match.lg != null && Date.parse(l.start) <= Date.now());
+  if (foot.length) {
+    try {
+      const matches = [...new Map(foot.map((l) => [l.match.id!, { id: l.match.id!, lg: l.match.lg!, home: l.match.home, away: l.match.away, start: l.start }])).values()];
+      const r = await fetch('/api/scores', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ matches }) }).then((x) => x.json());
+      for (const [id, v] of Object.entries((r.scores ?? {}) as Record<string, FootFinal>)) footGames.set(id, v);
+    } catch {
+      /* idem */
+    }
+  }
   // Paris joueurs : feuille de match une fois le match fini.
   const boxes = new Map<string, BoxLine[]>();
   const events = [...new Set(legs.filter((l) => l.bet.kind === 'pts' && l.bet.event && nbaGames.get(`${l.date}_${l.match.away}@${l.match.home}`)?.state === 'post').map((l) => l.bet.event!))];
@@ -359,6 +387,12 @@ export async function fetchStatuses(legs: Leg[]): Promise<Record<string, LegStat
   );
   for (const l of legs) {
     const atp = l.sport === 'atp' ? atpGames.get(l.match.id ?? '') : undefined;
+    if (l.sport === 'foot') {
+      const f = footGames.get(l.match.id ?? '');
+      res[l.key] = footStatus(l, f ?? (Date.parse(l.start) <= Date.now() ? { state: 'in' } : undefined));
+      if (res[l.key] === 'void' && f?.et) legNotes.set(l.key, 'Prolongation · score des 90 minutes inconnu');
+      continue;
+    }
     res[l.key] = l.bet.kind === 'pts' ? ptsStatus(l, nbaGames.get(`${l.date}_${l.match.away}@${l.match.home}`), boxes.get(l.bet.event ?? '')) : statusOf(l, l.sport === 'nba' ? nbaGames.get(`${l.date}_${l.match.away}@${l.match.home}`) : undefined, atp);
     if (atp?.ended === 'retired' || atp?.ended === 'walkover') {
       const q = atp.winner ? (atp.winner === 'home' ? l.match.homeName : l.match.awayName) : undefined;
