@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ArrowLeft, CaretRight, Check, Coins, ListBullets, ShieldCheck, SoccerBall, SquaresFour, WarningCircle } from '@phosphor-icons/react';
 import { Callout, Empty, FicheMarble, glow, Link, PageHero, Ring, Segmented, SimProgress, TeamMark, useEntryState, longestWord } from './ui.tsx';
-import { marbleVars, PickTabs } from './results.tsx';
+import { marbleVars, PickTabs, type MatchCtx } from './results.tsx';
 import { footCategories, pillBet, playable } from './footpicks.ts';
 import { useFootLive } from './footlive.ts';
 import { SideColors } from './flags.ts';
@@ -865,6 +865,10 @@ const WHY: Record<string, string> = { injury: 'Blessé', suspension: 'Suspendu',
 
 function FootResults({ r }: { r: FootResult }) {
   const cats = useMemo(() => buildFootCategories(r), [r]);
+  const ctx = useMemo<MatchCtx>(() => ({
+    sport: 'foot', date: r.day ?? r.start.slice(0, 10), start: r.start, path: matchPath(r),
+    match: { id: String(r.id), lg: r.lg, home: r.home.name, away: r.away.name, homeName: r.home.name, awayName: r.away.name },
+  }), [r]);
   const cols = useMemo(() => pairColors(r.home.id, r.away.id), [r]);
   const homeFav = r.final.h >= r.final.a;
   const maxScorer = r.scorers[0]?.p ?? 1;
@@ -880,7 +884,7 @@ function FootResults({ r }: { r: FootResult }) {
         </div>
         <FootVerdict r={r} />
         <Section title="Pronostics par catégorie" tag="issue la plus fréquente">
-          <PickTabs cats={cats} n={r.n} />
+          <PickTabs cats={cats} n={r.n} ctx={ctx} />
         </Section>
         {r.flow && (
           <Section title="Le déroulé du match" tag="scénario le plus probable">

@@ -3,8 +3,9 @@
 import { simStatus, type Game, type Result } from './data.ts';
 import { buildCategories, pOverPts, type Outcome } from './picks.ts';
 import { buildTennisCategories } from './tennispicks.ts';
+import { footCategories } from './footpicks.ts';
 import { oidOf, type Leg } from './suivi.ts';
-import { nbaTarget, readPrices, resultTarget, withNbaPrices, withTennisPrices } from './oddsdata.ts';
+import { nbaTarget, readPrices, resultTarget, withFootPrices, withNbaPrices, withTennisPrices } from './oddsdata.ts';
 
 export interface Fresh {
   odds: number;
@@ -23,7 +24,7 @@ const stamp = () => Math.floor(Date.now() / 60_000);
 /** Même pari que celui du ticket : même type et même camp (et même joueur pour les points). Une catégorie (« vainqueur »,
  * « handicap ») ne suffit pas : si le favori change, son pari désigne l'autre équipe, et le ticket ne doit jamais changer
  * d'équipe ou de joueur à l'insu de l'utilisateur. */
-const same = (o: Outcome, l: Leg) => !!o.bet && o.bet.kind === l.bet.kind && o.bet.side === l.bet.side && (l.bet.kind !== 'pts' || o.bet.player === l.bet.player);
+const same = (o: Outcome, l: Leg) => !!o.bet && o.bet.kind === l.bet.kind && o.bet.side === l.bet.side && (l.bet.kind !== 'pts' || o.bet.player === l.bet.player) && (l.bet.kind !== 'foot' || o.bet.market === l.bet.market);
 /** Le pari du ticket parmi les pronostics du moment : par son identifiant s'il porte toujours sur le même camp, sinon
  * le même pari ailleurs (même type, même camp, même nombre de sets) ; introuvable : null (pari plus proposé). */
 function pickSame(items: Outcome[], l: Leg): Outcome | null {
@@ -32,7 +33,7 @@ function pickSame(items: Outcome[], l: Leg): Outcome | null {
   return items.find((x) => same(x, l) && (x.bet!.need ?? null) === (l.bet.need ?? null)) ?? null;
 }
 
-const fromOutcome = (o: Outcome): Fresh => ({ odds: r2(o.odds ?? o.fair ?? 1), fair: o.odds == null, p: o.p, title: o.title, bet: o.bet! });
+const fromOutcome = (o: Outcome): Fresh => ({ odds: r2(o.odds ?? o.mkt ?? o.fair ?? 1), fair: (o.odds ?? o.mkt) == null, p: o.p, title: o.title, bet: o.bet! });
 
 /** Points d'un joueur, d'après la dernière simulation : cote juste de la ligne choisie. */
 export function ptsFresh(r: Result, leg: Leg): Fresh | null {
@@ -115,6 +116,23 @@ export async function freshOdds(legs: Leg[]): Promise<FreshMap> {
       }),
     );
   }
+  // Foot : dernière simulation du match, avec les cotes du moment.
+  await Promise.all(
+    legs.filter((l) => l.sport === 'foot').map(async (l) => {
+      try {
+        if (Date.parse(l.start) <= Date.now()) return void (out[l.key] = null);
+        const s = await fetch(`/api/foot?id=${l.match.id}&t=${stamp()}`).then((x) => x.json());
+        if (s.status !== 'done') return void (out[l.key] = null);
+        const prices = await readPrices('foot', [resultTarget(s.result)]).catch(() => new Map());
+        const current = prices.get(String(s.result.id));
+        if (current && current.state !== 'pre') return void (out[l.key] = null);
+        const o = footCategories(withFootPrices(s.result, current)).flatMap((c) => c.items).find((x) => same(x, l)) ?? null;
+        out[l.key] = o ? fromOutcome(o) : null;
+      } catch {
+        out[l.key] = null;
+      }
+    }),
+  );
   return out;
 }
 

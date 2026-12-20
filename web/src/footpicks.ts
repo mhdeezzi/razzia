@@ -167,6 +167,8 @@ export function footCategories(input: FootResult, deco: FootDeco = {}): Category
     if (deco.exact) out = deco.exact(sc, out);
     cats.push({ id: 'exact', label: 'Score exact', warn: true, items: [out] });
   }
+  // Suivi de paris : chaque pari réglable d'après le score des 90 minutes (« se qualifie » ne l'est pas).
+  for (const c of cats) c.items = c.items.map((it) => (marketById.has(it.id) || /^exact-\d+-\d+$/.test(it.id) ? { ...it, bet: { kind: 'foot', side: 'home', market: it.id } } : it));
   return cats.filter((c) => c.items.length);
 }
 
