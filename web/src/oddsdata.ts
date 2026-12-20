@@ -41,20 +41,27 @@ export function currentBook(game?: OddsGame, baselineAt?: string, now = Date.now
 }
 export const bookmakerLabel = (b: BookPrice) => b.source === 'flashscore' ? `${b.title} · Flashscore` : b.title;
 const american = (v: number) => v >= 2 ? 100 * (v - 1) : -100 / (v - 1);
-/** Ligne principale d'un marché absent du bookmaker retenu (Betclic n'a souvent que le vainqueur sur Flashscore) :
- * reprise d'un autre bookmaker du même match, français d'abord, puis le plus récent. */
-function fromOtherBook(game: OddsGame, b: BookPrice, kind: 'spread' | 'total', now = Date.now()) {
+/** Handicap ou total : d'abord la ligne de la simulation (`want`), chez le bookmaker retenu puis chez les autres,
+ * pour que le pari affiché ait sa vraie cote ; sinon la ligne principale du bookmaker retenu, ou d'un autre
+ * (Betclic n'a souvent que le vainqueur sur Flashscore), français d'abord, puis le plus récent. */
+function fromOtherBook(game: OddsGame, b: BookPrice, kind: 'spread' | 'total', want?: number, now = Date.now()) {
+  const others = game.books.filter((x) => x.key !== b.key && x.phase === 'prematch')
+    .sort((a, c) => Number(c.french) - Number(a.french) || Date.parse(c.updated) - Date.parse(a.updated));
+  if (want != null) for (const x of [b, ...others]) {
+    const m = x.markets.find((m) => m.kind === kind && m.line != null && Math.abs(m.line - want) < 0.01 && freshMarket(m, now));
+    if (m) return m;
+  }
   const own = mainLine(b.markets, kind);
   if (own) return own;
-  return game.books.filter((x) => x.key !== b.key && x.phase === 'prematch')
+  return others
     .map((x) => ({ french: x.french, m: mainLine(x.markets.filter((m) => freshMarket(m, now)), kind) }))
     .filter((v): v is { french: boolean; m: NonNullable<typeof v.m> } => !!v.m)
     .sort((a, c) => Number(c.french) - Number(a.french) || Date.parse(c.m.updated) - Date.parse(a.m.updated))[0]?.m;
 }
-export function nbaMarket(game?: OddsGame, baselineAt?: string): Odds | undefined {
+export function nbaMarket(game?: OddsGame, baselineAt?: string, want: { spread?: number; total?: number } = {}): Odds | undefined {
   const b = currentBook(game, baselineAt);
   if (!b || !game) return undefined;
-  const win = mainLine(b.markets, 'win')!, spread = fromOtherBook(game, b, 'spread'), total = fromOtherBook(game, b, 'total');
+  const win = mainLine(b.markets, 'win')!, spread = fromOtherBook(game, b, 'spread', want.spread), total = fromOtherBook(game, b, 'total', want.total);
   return { provider: bookmakerLabel(b), updated: win.updated, source: b.source,
     mlHome: american(win.home!), mlAway: american(win.away!), spreadHome: spread?.line, spreadOddsHome: spread && american(spread.home!), spreadOddsAway: spread && american(spread.away!), total: total?.line, overOdds: total && american(total.over!), underOdds: total && american(total.under!) };
 }
@@ -76,7 +83,7 @@ export function footMarket(game?: OddsGame, baselineAt?: string) {
 export const nbaTarget = (g: Game): OddsTarget => ({ id: g.id, home: g.home.tri, away: g.away.tri, start: g.start, state: g.state });
 export const resultTarget = (r: { id: string; start: string; home: { name: string }; away: { name: string } }): OddsTarget => ({ id: String(r.id), start: r.start, home: r.home.name, away: r.away.name, state: Date.parse(r.start) > Date.now() ? 'pre' : 'in' });
 export function withNbaPrices(g: Game, prices?: OddsGame): Game {
-  const odds = nbaMarket(prices, g.odds?.updated), state = prices?.sourceId && prices.state !== 'pre' ? prices.state : g.state;
+  const odds = nbaMarket(prices, g.odds?.updated, { spread: g.odds?.spreadHome, total: g.odds?.total }), state = prices?.sourceId && prices.state !== 'pre' ? prices.state : g.state;
   return odds || state !== g.state ? { ...g, state, odds: odds ?? g.odds } : g;
 }
 export function withTennisPrices<T extends { market: { odds?: { at?: string; ml?: [number, number] } } }>(r: T, prices?: OddsGame): T {
