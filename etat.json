@@ -1,4 +1,9 @@
 {
- "problems": {},
+ "problems": {
+  "bilan:foot:illisible": {
+   "msg": "Bilan foot illisible",
+   "first": "2026-12-25T19:15:15.202Z"
+  }
+ },
  "alerted": []
 }
