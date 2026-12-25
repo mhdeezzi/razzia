@@ -1,4 +1,13 @@
 {
- "problems": {},
+ "problems": {
+  "bilan:foot:illisible": {
+   "msg": "Bilan foot illisible",
+   "first": "2026-12-25T11:25:17.695Z"
+  },
+  "bilan:tennis:illisible": {
+   "msg": "Bilan tennis illisible",
+   "first": "2026-12-25T11:25:17.695Z"
+  }
+ },
  "alerted": []
 }
