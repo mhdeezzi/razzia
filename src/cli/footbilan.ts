@@ -32,6 +32,8 @@ const dir = process.argv[2] ?? 'foot';
 const OUTAGE = ['2026-12-01', '2026-12-07'];
 // Journées retirées du bilan à la demande (heure de Paris) : week-end du 12 et 13 décembre 2026.
 const SKIP_DAYS = new Set(['2026-12-12', '2026-12-13']);
+// Matchs retirés du bilan un par un, à la demande.
+const SKIP_IDS = new Set(['5811846']); // Club Brugge - Charleroi, 26 décembre 2026
 const parisDay = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(iso));
 const y = new Date().getUTCFullYear(), m = new Date().getUTCMonth();
 const season = m >= 6 ? `${y}/${y + 1}` : `${y - 1}/${y}`;
@@ -92,6 +94,7 @@ for (const f of existsSync(join(dir, 'sims')) ? readdirSync(join(dir, 'sims')) :
   if (Date.parse(s.meta.builtAt) > Date.parse(s.start)) { skipped[s.id] = 'simulé après le début'; continue; }
   // Panne FotMob (1er au 6 décembre 2026) : simulations faites sans données à jour ni compositions, pas comptées.
   if (s.start >= OUTAGE[0] && s.start < OUTAGE[1]) { skipped[s.id] = 'jour exclu'; continue; }
+  if (SKIP_IDS.has(s.id)) { skipped[s.id] = 'retiré à la demande'; continue; }
   if (SKIP_DAYS.has(parisDay(s.start))) { skipped[s.id] = 'jour exclu'; continue; }
   const won = (id: string) => marketById.get(id)!.win(Math.min(sc[0], 10), Math.min(sc[1], 10));
   rows.push({

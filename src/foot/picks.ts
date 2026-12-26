@@ -16,9 +16,7 @@ export const BIG_ITALY = new Set([9885, 8636, 8564, 9875, 8686, 8524, 10171]); /
 export const SHOWN_LEAGUES = new Set([47, 87, 53, 42, 73, 55, 54, 138, 133, 134, 40]);
 /** Matchs ajoutés un par un à la demande, dans un championnat suivi mais pas affiché (identifiants FotMob). Le reste de ce
  * championnat reste masqué. */
-export const EXTRA_MATCHES = new Set([
-  '5811846', // Club Brugge - Charleroi, 26 décembre 2026
-]);
+export const EXTRA_MATCHES = new Set<string>([]);
 /** Championnats affichés seulement pour ces matchs. */
 export const EXTRA_LEAGUES = new Set([40]);
 
