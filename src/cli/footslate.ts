@@ -4,7 +4,7 @@
 import { writeFileSync } from 'node:fs';
 import { FD_CODE, fdDate, fdTeamId, loadGames, parseCsv, type Odds } from '../foot/data.ts';
 import { DOMESTIC_CUPS, fixtures, LEAGUES } from '../foot/fotmob.ts';
-import { shown, SHOWN_LEAGUES } from '../foot/picks.ts';
+import { EXTRA_LEAGUES, EXTRA_MATCHES, shown, SHOWN_LEAGUES } from '../foot/picks.ts';
 import { oddsApi } from '../odds/api.ts';
 import { mainLine, type MarketPrice, type OddsGame } from '../odds/prices.ts';
 
@@ -34,7 +34,7 @@ const list: SlateFoot[] = [];
 // Clubs de LaLiga et de Premier League cette saison : en coupe nationale, seuls leurs matchs sont affichés.
 const top = new Map<number, Set<number>>();
 for (const lg of SHOWN_LEAGUES) {
-  const fx = await fixtures(lg, season, true).catch((e) => { if (!DOMESTIC_CUPS[lg]) throw e; console.log(`coupe ${lg} non relue`, String(e).slice(0, 100)); return undefined; });
+  const fx = await fixtures(lg, season, true).catch((e) => { if (!DOMESTIC_CUPS[lg] && !EXTRA_LEAGUES.has(lg)) throw e; console.log(`calendrier ${lg} non relue`, String(e).slice(0, 100)); return undefined; });
   if (!fx) continue;
   if (Object.values(DOMESTIC_CUPS).includes(lg)) top.set(lg, new Set(fx.matches.flatMap((f) => [f.home.id, f.away.id])));
   for (const f of fx.matches) {
@@ -48,7 +48,7 @@ for (const lg of SHOWN_LEAGUES) {
     });
   }
 }
-// 20 matchs au plus par jour (heure de Paris). La Ligue des Champions passe toujours (elle peut dépasser 20) ; les matchs
+// 20 matchs au plus par jour (heure de Paris). La Ligue des Champions et les matchs ajoutés à la demande passent toujours ; les matchs
 // de championnat complètent jusqu'à 20, les plus suivis d'abord : on écarte les affiches entre petites équipes.
 const MAX_DAY = 20;
 // Attrait de chaque club (identifiant FotMob) : 3 les géants, 2 les clubs très suivis, 1 les autres.
@@ -68,8 +68,9 @@ for (const m of list) days.set(parisDay(m.start), [...(days.get(parisDay(m.start
 const kept: SlateFoot[] = [];
 let dropped = 0;
 for (const [, ms] of days) {
-  const ucl = ms.filter((m) => m.lg === 42);
-  const rest = ms.filter((m) => m.lg !== 42).sort((a, b) => hype(b) - hype(a) || a.start.localeCompare(b.start));
+  const always = (m: SlateFoot) => m.lg === 42 || EXTRA_MATCHES.has(m.id);
+  const ucl = ms.filter(always);
+  const rest = ms.filter((m) => !always(m)).sort((a, b) => hype(b) - hype(a) || a.start.localeCompare(b.start));
   const room = Math.max(0, MAX_DAY - ucl.length);
   kept.push(...ucl, ...rest.slice(0, room));
   dropped += Math.max(0, rest.length - room);

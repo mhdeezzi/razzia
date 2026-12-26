@@ -13,14 +13,22 @@
 // chance + plus de 1,5 but.
 
 export const BIG_ITALY = new Set([9885, 8636, 8564, 9875, 8686, 8524, 10171]); // Juventus, Inter, Milan, Napoli, Roma, Atalanta, Como
-export const SHOWN_LEAGUES = new Set([47, 87, 53, 42, 73, 55, 54, 138, 133, 134]);
+export const SHOWN_LEAGUES = new Set([47, 87, 53, 42, 73, 55, 54, 138, 133, 134, 40]);
+/** Matchs ajoutés un par un à la demande, dans un championnat suivi mais pas affiché (identifiants FotMob). Le reste de ce
+ * championnat reste masqué. */
+export const EXTRA_MATCHES = new Set([
+  '5811846', // Club Brugge - Charleroi, 26 décembre 2026
+]);
+/** Championnats affichés seulement pour ces matchs. */
+export const EXTRA_LEAGUES = new Set([40]);
 
 /** `top` : clubs de l'élite (LaLiga, Premier League) ; en Coupe du Roi et en EFL Cup, seuls leurs matchs sont affichés. */
 const SEVILLA = 8302;
 /** Coupe de France : à partir des 16es de finale. */
 const CDF_ROUNDS = new Set(['1/16', '1/8', '1/4', '1/2', 'final']);
-export function shown(m: { lg: number; round?: string; home: { id: number }; away: { id: number } }, top?: Set<number>): boolean {
+export function shown(m: { id?: string; lg: number; round?: string; home: { id: number }; away: { id: number } }, top?: Set<number>): boolean {
   if (!SHOWN_LEAGUES.has(m.lg)) return false;
+  if (EXTRA_LEAGUES.has(m.lg)) return !!m.id && EXTRA_MATCHES.has(m.id);
   if (m.lg === 55) return BIG_ITALY.has(m.home.id) || BIG_ITALY.has(m.away.id);
   // Coupes nationales : seulement les affiches entre deux clubs de l'élite, plus tous les matchs de Séville.
   // Coupe de France : seulement les affiches entre deux clubs de Ligue 1, à partir des 16es de finale.
