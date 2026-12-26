@@ -61,8 +61,8 @@ const localDay = (iso: string | number) => {
 const dayLongOf = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 
 // ——— Compétitions et clubs ———
-const LEAGUE_FR: Record<number, string> = { 42: 'Ligue des Champions', 73: 'Ligue Europa', 47: 'Premier League', 87: 'LaLiga', 55: 'Serie A', 53: 'Ligue 1', 54: 'Bundesliga', 138: 'Coupe du Roi', 134: 'Coupe de France', 133: 'EFL Cup' };
-const LEAGUE_ORDER = [42, 73, 53, 134, 47, 87, 138, 133, 55, 54];
+const LEAGUE_FR: Record<number, string> = { 42: 'Ligue des Champions', 73: 'Ligue Europa', 47: 'Premier League', 87: 'LaLiga', 55: 'Serie A', 53: 'Ligue 1', 54: 'Bundesliga', 138: 'Coupe du Roi', 134: 'Coupe de France', 133: 'EFL Cup', 40: 'Championnat belge' };
+const LEAGUE_ORDER = [42, 73, 53, 134, 47, 87, 138, 133, 55, 54, 40];
 const leagueOf = (lg: number, name?: string) => LEAGUE_FR[lg] ?? name ?? '';
 /** « 10 » -> « 10e journée » ; « 1/16 » -> « 16es de finale ». */
 const roundFr = (round?: string, short = false) => {
@@ -81,7 +81,7 @@ const SHORT: Record<string, string> = {
   'Shakhtar Donetsk': 'Shakhtar', 'PSV Eindhoven': 'PSV', 'Slovan Bratislava': 'Slovan', 'Slavia Prague': 'Slavia Prague',
   'Crystal Palace': 'Palace', 'Leeds United': 'Leeds', 'Ipswich Town': 'Ipswich', 'Coventry City': 'Coventry', 'Hull City': 'Hull',
   'VfB Stuttgart': 'Stuttgart', 'RB Leipzig': 'Leipzig', 'Bayer Leverkusen': 'Leverkusen', 'Borussia Mönchengladbach': 'Gladbach',
-  'Eintracht Frankfurt': 'Francfort', '1. FC Köln': 'Cologne', 'Hamburger SV': 'Hambourg', 'Werder Bremen': 'Brême', 'Union Berlin': 'Union Berlin', 'Club Brugge': 'Bruges', 'Sporting CP': 'Sporting', 'FC Porto': 'Porto',
+  'Eintracht Frankfurt': 'Francfort', '1. FC Köln': 'Cologne', 'Hamburger SV': 'Hambourg', 'Werder Bremen': 'Brême', 'Union Berlin': 'Union Berlin', 'Club Brugge': 'Bruges', 'Sporting Charleroi': 'Charleroi', 'Sporting CP': 'Sporting', 'FC Porto': 'Porto',
   'Bodø/Glimt': 'Bodø/Glimt', 'AEK Athens': 'AEK Athènes', 'Athletic Club': 'Bilbao', 'Celta Vigo': 'Celta', 'Real Betis': 'Betis', 'Sabah FK': 'Sabah',
 };
 const short = (n: string) => SHORT[n] ?? n;
@@ -89,7 +89,7 @@ const short = (n: string) => SHORT[n] ?? n;
 const TRI: Record<string, string> = {
   'AEK Athens': 'AEK', 'AFC Bournemouth': 'BOU', Angers: 'ANG', Arsenal: 'ARS', 'Aston Villa': 'AVL', Atalanta: 'ATA', 'Athletic Club': 'ATH',
   'Atlético Madrid': 'ATM', Auxerre: 'AJA', Barcelona: 'BAR', 'Bayern München': 'BAY', 'Bodø/Glimt': 'BOD', Bologna: 'BOL', 'Borussia Dortmund': 'BVB',
-  Brentford: 'BRE', Brest: 'BRE', 'Brighton & Hove Albion': 'BHA', Cagliari: 'CAG', 'Celta Vigo': 'CEL', Chelsea: 'CHE', 'Club Brugge': 'BRU', Como: 'COM',
+  Brentford: 'BRE', Brest: 'BRE', 'Brighton & Hove Albion': 'BHA', Cagliari: 'CAG', 'Celta Vigo': 'CEL', Chelsea: 'CHE', 'Club Brugge': 'BRU', 'Sporting Charleroi': 'CHA', Como: 'COM',
   'Coventry City': 'COV', 'Crystal Palace': 'CRY', 'Deportivo A Coruña': 'DEP', 'Deportivo Alavés': 'ALA', Elche: 'ELC', Espanyol: 'ESP', Everton: 'EVE',
   'FC Porto': 'POR', Fenerbahçe: 'FEN', Feyenoord: 'FEY', Fiorentina: 'FIO', Frosinone: 'FRO', Fulham: 'FUL', Galatasaray: 'GAL', Genoa: 'GEN',
   Getafe: 'GET', 'Hull City': 'HUL', Inter: 'INT', 'Ipswich Town': 'IPS', Juventus: 'JUV', LASK: 'LASK', Lazio: 'LAZ', 'Le Havre': 'HAC', 'Le Mans': 'LEM',
@@ -116,7 +116,7 @@ const COLOR: Record<number, string> = {
   9941: '#6b3fa0', 10242: '#1b4f9c', 8524: '#1e71b8', 9857: '#a21c26', 8529: '#a6192e', 10171: '#1b5fa8', 8535: '#5b2a86', 9891: '#ffd700',
   10233: '#a6192e', 8636: '#0068a8', 9885: '#8a8a8a', 8543: '#87d8f7', 9888: '#ffdd00', 8564: '#fb090b', 6504: '#e2001a', 9875: '#12a0d7',
   10167: '#ffd200', 8686: '#8e1f2f', 7943: '#00a752', 9804: '#8b1a1a', 8600: '#8a8a8a', 7881: '#f47920', 8563: '#ffd200', 9823: '#dc052d',
-  8402: '#ffd200', 9789: '#fde100', 8342: '#0067ce', 9773: '#00428c', 8695: '#163962', 10235: '#e30613', 8637: '#a90432', 9977: '#6b6b6b',
+  8402: '#ffd200', 9789: '#fde100', 8342: '#0067ce', 9986: '#6b6b6b', 9773: '#00428c', 8695: '#163962', 10235: '#e30613', 8637: '#a90432', 9977: '#6b6b6b',
   8722: '#ed1c24', 8406: '#ba3733', 8178: '#e32221', 9788: '#1d9053', 9810: '#e1000f', 8232: '#0b2a6b', 8358: '#d40f1a', 9790: '#0a3f86',
   8226: '#1961b5', 9905: '#c3141e', 8460: '#005ca9', 10189: '#004d9d', 8149: '#d4011d', 8697: '#1d9053',
   8640: '#ed1c24', 178475: '#dd0741', 951893: '#2c6fb7', 9728: '#f07d00', 7787: '#c8102e', 6019: '#4aa3df', 9768: '#00804a', 10269: '#e32219', 8478: '#0b5aa6',

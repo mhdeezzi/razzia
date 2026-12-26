@@ -646,7 +646,7 @@ function sameParticipant(a, b, sport) {
 }
 
 // src/foot/scores.ts
-var ESPN_LEAGUE = { 47: "eng.1", 87: "esp.1", 53: "fra.1", 42: "uefa.champions", 73: "uefa.europa", 55: "ita.1", 54: "ger.1", 138: "esp.copa_del_rey", 133: "eng.league_cup", 134: "fra.coupe_de_france" };
+var ESPN_LEAGUE = { 47: "eng.1", 87: "esp.1", 53: "fra.1", 42: "uefa.champions", 73: "uefa.europa", 55: "ita.1", 54: "ger.1", 138: "esp.copa_del_rey", 133: "eng.league_cup", 134: "fra.coupe_de_france", 40: "bel.1" };
 function fsMinute(m, now = Date.now()) {
   if (m.stage === "38") return "MT";
   const ao = Number(m.fields.find(([k]) => k === "AO")?.[1]);
