@@ -1,4 +1,17 @@
 {
- "problems": {},
+ "problems": {
+  "flashscore:nba": {
+   "msg": "Flashscore (nba) illisible : scores non recoupés",
+   "first": "2026-12-27T19:30:14.674Z"
+  },
+  "flashscore:foot": {
+   "msg": "Flashscore (foot) illisible : scores non recoupés",
+   "first": "2026-12-27T19:30:14.674Z"
+  },
+  "flashscore:tennis": {
+   "msg": "Flashscore (tennis) illisible : scores non recoupés",
+   "first": "2026-12-27T19:30:14.674Z"
+  }
+ },
  "alerted": []
 }
