@@ -1,4 +1,9 @@
 {
- "problems": {},
+ "problems": {
+  "cotes:source:flashscore": {
+   "msg": "Cotes : flashscore : Cotes Flashscore indisponibles",
+   "first": "2026-12-29T00:50:13.050Z"
+  }
+ },
  "alerted": []
 }
