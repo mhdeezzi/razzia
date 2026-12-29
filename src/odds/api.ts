@@ -6,6 +6,8 @@ import { flattenBook, freshMarket, withReference, type BookPrice, type OddsGame,
 
 const headers = { 'Cache-Control': 'no-store' };
 const bad = (error: string, status = 400) => Response.json({ error }, { status, headers });
+/** Raison exacte de la panne (accès refusé, trop de demandes, pas de réponse…), reprise telle quelle par le robot de veille. */
+const because = (label: string, error: unknown) => `${label} : ${(error instanceof Error && error.message ? error.message : 'raison inconnue').replace(/\s+/g, ' ').slice(0, 200)}`;
 const order = (a: OddsTarget, b: OddsTarget, sport: Sport) => {
   const same = sameParticipant(a.home, b.home, sport) && sameParticipant(a.away, b.away, sport);
   const flipped = sameParticipant(a.home, b.away, sport) && sameParticipant(a.away, b.home, sport);
@@ -65,7 +67,7 @@ export function oddsApi(options: { flashscore?: FlashscoreOddsProvider; existing
     // Flashscore d'abord. The Odds API (NBA, crédits payants) ne sert que de secours : Flashscore en panne, ou match
     // sans cote Flashscore utilisable ; il ne complète alors que ces matchs-là.
     const [source] = await Promise.allSettled([flashscore.board(s)]);
-    if (source.status === 'rejected') errors.flashscore = 'Cotes Flashscore indisponibles';
+    if (source.status === 'rejected') errors.flashscore = because('Cotes Flashscore indisponibles', source.reason);
     let legacy: OddsApiRead = { games: [] }, legacyRead = false;
     const loadLegacy = async () => {
       if (s !== 'nba' || legacyRead) return;
@@ -92,7 +94,7 @@ export function oddsApi(options: { flashscore?: FlashscoreOddsProvider; existing
     let fresh: OddsGame[] = targets.map((t) => ({ ...t, sport: s, books: [] }));
     if (source.status === 'fulfilled') {
       try { fresh = await flashscore.read(s, targets, source.value); }
-      catch { errors.flashscore = 'Lecture des cotes Flashscore indisponible'; }
+      catch (e) { errors.flashscore = because('Lecture des cotes Flashscore indisponible', e); }
     }
     const phaseOf = (g: OddsGame) => (g.state === 'pre' ? 'prematch' : 'live');
     const covered = (g: OddsGame) => g.books.some((b) => b.phase === phaseOf(g) && align(b, false, now()).markets.some((m) => m.kind === 'win'));

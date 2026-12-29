@@ -304,6 +304,23 @@ test('API : panne Flashscore, le fournisseur actuel continue ; panne totale sign
   const r = await oddsApi({ flashscore: provider, existing: new TheOddsProvider({ key: '' }), now: () => NOW })(post());
   assert.equal(r.status, 503);
 });
+test('API : la raison exacte de la panne Flashscore est donnée, pause comprise', async () => {
+  const reason = async (fetcher: () => Promise<Response>, reads = 1) => {
+    const client = new Flashscore({ fetch: fetcher as typeof fetch, now: () => NOW });
+    const api = oddsApi({ flashscore: new FlashscoreOddsProvider({ client, now: () => NOW }), existing: new TheOddsProvider({ key: '' }), now: () => NOW });
+    let out = '';
+    for (let i = 0; i < reads; i++) out = (await (await api(post())).json()).errors.flashscore;
+    return out;
+  };
+  const http = (status: number) => async () => new Response('', { status });
+  assert.match(await reason(http(429)), /^Cotes Flashscore indisponibles : trop de demandes.*HTTP 429/);
+  assert.match(await reason(http(403)), /accès refusé.*HTTP 403/);
+  assert.match(await reason(http(403), 2), /accès refusé.*HTTP 403/);
+  assert.match(await reason(http(503)), /panne du côté de Flashscore.*HTTP 503/);
+  assert.match(await reason(async () => { throw new DOMException('x', 'TimeoutError'); }), /pas de réponse de Flashscore/);
+  assert.match(await reason(async () => { throw new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } }); }), /connexion à Flashscore impossible \(ECONNRESET\)/);
+  assert.match(await reason(async () => new Response('<html></html>')), /Configuration publique Flashscore introuvable/);
+});
 test('référence : Pinnacle si présent, sinon moyenne sans marge d’au moins deux bookmakers', () => {
   const two = [q('home', { odds: 2.0 }), q('away', { odds: 1.8 }), q('home', { bookmakerId: 264, bookmakerName: 'Winamax', odds: 2.2 }), q('away', { bookmakerId: 264, bookmakerName: 'Winamax', odds: 1.7 })];
   const g = withReference({ ...target, sport: 'nba', books: flashscoreBooks(snap(two), 'nba', false, NOW) }, NOW);
