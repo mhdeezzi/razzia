@@ -1,4 +1,9 @@
 {
- "problems": {},
+ "problems": {
+  "sante:Robot de veille": {
+   "msg": "Robot de veille : il y a 50 min (seuil 0.75 h)",
+   "first": "2026-12-29T04:45:41.259Z"
+  }
+ },
  "alerted": []
 }
