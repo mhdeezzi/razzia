@@ -113,6 +113,23 @@ export function publicSettings(html: string): { sign: string } {
   throw new Error('Configuration publique Flashscore incomplète');
 }
 
+/** Refus de Flashscore dit en clair : c'est ce texte que reprend l'alerte du robot de veille. */
+export function refusal(status: number): string {
+  const why = status === 429 ? 'trop de demandes, Flashscore nous limite'
+    : status === 401 || status === 403 ? 'accès refusé par Flashscore'
+    : status === 404 || status === 410 ? 'adresse introuvable, Flashscore a peut-être changé'
+    : status >= 500 ? 'panne du côté de Flashscore' : 'réponse anormale de Flashscore';
+  return `${why} (HTTP ${status})`;
+}
+const paused = (by: string) => `en pause après un refus${by ? ` : ${by}` : ''}`;
+/** Échec sans réponse (délai dépassé, connexion coupée), avec le même souci de clarté. */
+function unreachable(error: unknown): Error {
+  const e = error as { name?: string; cause?: { code?: string } } | undefined;
+  if (e?.name === 'TimeoutError' || e?.name === 'AbortError') return new Error('pas de réponse de Flashscore en 8 secondes', { cause: error });
+  if (error instanceof TypeError) return new Error(`connexion à Flashscore impossible${e?.cause?.code ? ` (${e.cause.code})` : ''}`, { cause: error });
+  return error instanceof Error ? error : new Error('source indisponible');
+}
+
 export class SourceError extends Error {
   status: number;
   retryAfterMs: number;
@@ -148,6 +165,9 @@ export class Flashscore {
   private renewal?: { rejected: string; promise: Promise<Signature> };
   private blockedUntil = 0;
   private oddsBlockedUntil = 0;
+  // Refus à l'origine de la pause : sans lui, l'alerte ne dirait que « en pause ».
+  private blockedBy = '';
+  private oddsBlockedBy = '';
 
   constructor(options: ClientOptions = {}) {
     this.fetcher = options.fetch ?? fetch;
@@ -166,6 +186,7 @@ export class Flashscore {
   oddsRetryAfterMs(): number { return Math.max(0, this.oddsBlockedUntil - this.now()); }
 
   private pause(error: SourceError): void {
+    this.blockedBy = error.message;
     this.blockedUntil = Math.max(this.blockedUntil, this.now() + error.retryAfterMs);
   }
 
@@ -174,16 +195,17 @@ export class Flashscore {
     else this.active++;
     try {
       const blockedUntil = oddsRequest ? this.oddsBlockedUntil : this.blockedUntil;
-      if (this.now() < blockedUntil) throw new SourceError('Flashscore en pause après un refus ou une limite de débit', 429, blockedUntil - this.now());
-      const response = await this.fetcher(url, { headers: typeof headers === 'function' ? headers() : headers, signal: AbortSignal.timeout(8000) });
+      if (this.now() < blockedUntil) throw new SourceError(paused(oddsRequest ? this.oddsBlockedBy : this.blockedBy), 429, blockedUntil - this.now());
+      const response = await this.fetcher(url, { headers: typeof headers === 'function' ? headers() : headers, signal: AbortSignal.timeout(8000) }).catch((error) => { throw unreachable(error); });
       if (oddsRequest && response.status === 202) {
         const ms = Number(response.headers.get('x-retry-after-ms'));
         const retry = response.headers.get('retry-after');
         const retryMs = retry && /^\d+$/.test(retry) ? Number(retry) * 1000 : retry ? Date.parse(retry) - this.now() : 0;
         const wait = Math.max(Number.isFinite(ms) && ms > 0 ? ms : 5000, Number.isFinite(retryMs) ? retryMs : 0);
         this.oddsBlockedUntil = Math.max(this.oddsBlockedUntil, this.now() + wait);
+        this.oddsBlockedBy = 'cotes en préparation chez Flashscore (HTTP 202)';
         await response.body?.cancel().catch(() => undefined);
-        throw new SourceError('Cotes Flashscore en préparation', 202, wait);
+        throw new SourceError(this.oddsBlockedBy, 202, wait);
       }
       if (!response.ok) {
         const retry = response.headers.get('retry-after');
@@ -192,16 +214,16 @@ export class Flashscore {
         // Un refus de signature sans Retry-After permet UNE relecture de la configuration publique.
         // Une limitation explicite de la source est toujours respectée avant toute autre lecture.
         const refreshable = mayRefresh && [401, 403].includes(response.status) && retry == null;
-        const error = new SourceError('Flashscore : HTTP ' + response.status, response.status, retryAfterMs, refreshable);
+        const error = new SourceError(refusal(response.status), response.status, retryAfterMs, refreshable);
         // La page de configuration a sa propre pause : son indisponibilité ne révoque pas une clé encore valide.
         if (!settingsRequest && !refreshable && ([401, 403, 429].includes(response.status) || retry != null)) {
-          if (oddsRequest) this.oddsBlockedUntil = Math.max(this.oddsBlockedUntil, this.now() + retryAfterMs);
+          if (oddsRequest) { this.oddsBlockedBy = error.message; this.oddsBlockedUntil = Math.max(this.oddsBlockedUntil, this.now() + retryAfterMs); }
           else this.pause(error);
         }
         await response.body?.cancel().catch(() => undefined);
         throw error;
       }
-      const raw = await response.text();
+      const raw = await response.text().catch((error) => { throw unreachable(error); });
       const age = response.headers.get('age');
       return { raw, fetchedAt: new Date(this.now()).toISOString(), sourceDate: response.headers.get('date'), ageSeconds: age == null ? null : number(age), stale: false };
     } finally {
@@ -240,7 +262,7 @@ export class Flashscore {
   }
 
   private async renew(rejected: string, error: SourceError): Promise<Signature> {
-    if (this.retryAfterMs()) throw new SourceError('Flashscore en pause après un refus ou une limite de débit', 429, this.retryAfterMs());
+    if (this.retryAfterMs()) throw new SourceError(paused(this.blockedBy), 429, this.retryAfterMs());
     // Un refus tardif d'un appel déjà parti ne doit pas invalider la nouvelle signature.
     if (this.settings && this.settings.sign !== rejected) return this.settings;
     if (this.renewal?.rejected === rejected) return this.renewal.promise;

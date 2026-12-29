@@ -36,7 +36,7 @@ export class FlashscoreOddsProvider {
     if (!pending) {
       pending = (async () => {
         const b = await this.client.board(sport, day);
-        if (b.stale) throw new Error('Tableau Flashscore ancien');
+        if (b.stale) throw new Error(b.staleReason ?? 'tableau trop ancien');
         if (day > 0) {
           this.calendars.set(key, { at: this.now(), value: b });
           if (this.calendars.size > 32) this.calendars.delete(this.calendars.keys().next().value!);

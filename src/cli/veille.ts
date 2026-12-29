@@ -61,16 +61,20 @@ for (const [path, name] of [['/', 'Site'], ['/api/foot?slate=1', 'Programme foot
 }
 
 // Cotes : même lecture que le site (Flashscore, The Odds API en secours pour la NBA).
-const errors = new Set<string>();
+const errors = new Map<string, Set<string>>(); // source → raisons données par le service
+const why = new Map<string, string>(); // match sans cote → raison, quand la lecture a échoué
 let credits: number | undefined;
 async function priced(sport: 'foot' | 'nba' | 'tennis', targets: Array<{ id: string; home: string; away: string; start: string }>) {
   const ok = new Set<string>();
   for (const group of chunks(targets, 40)) {
     const r = await post('/api/cotes', { sport, matches: group.map((t) => ({ ...t, state: 'pre' })) });
     if (r.status !== 200 && r.status !== 503) { add(`cotes:${sport}:api`, `Service de cotes (${sport}) en erreur : ${r.status || 'pas de réponse'}`); continue; }
-    for (const [k, v] of Object.entries(r.body?.errors ?? {})) errors.add(`${k} : ${v}`);
+    for (const [k, v] of Object.entries(r.body?.errors ?? {})) errors.set(k, (errors.get(k) ?? new Set()).add(String(v)));
     if (Number.isFinite(r.body?.creditsLeft)) credits = Math.min(credits ?? Infinity, r.body.creditsLeft);
-    for (const g of r.body?.games ?? []) if (g.selected) ok.add(String(g.id));
+    for (const g of r.body?.games ?? []) {
+      if (g.selected) ok.add(String(g.id));
+      else { const reasons = [...new Set(Object.values(g.errors ?? {}).map(String))]; if (reasons.length) why.set(`${sport}:${g.id}`, ` : ${reasons.slice(0, 2).join(' ; ').slice(0, 200)}`); }
+    }
   }
   return ok;
 }
@@ -86,7 +90,7 @@ const started = (start: string) => { const t = now - Date.parse(start); return t
   const next = matches.filter((m) => m.state !== 'post' && soon(m.start));
   const ok = await priced('foot', next.map((m) => ({ id: String(m.id), home: m.home.name, away: m.away.name, start: m.start })));
   seen.push(`foot : ${matches.length} matchs, ${next.length} à coter (${ok.size} cotés par le service)`);
-  for (const m of next) if (!ok.has(String(m.id)) && !m.odds) add(`foot:cote:${m.id}`, `Foot : pas de cote pour ${name(m)} (${paris(m.start)})`);
+  for (const m of next) if (!ok.has(String(m.id)) && !m.odds) add(`foot:cote:${m.id}`, `Foot : pas de cote pour ${name(m)} (${paris(m.start)})${why.get(`foot:${m.id}`) ?? ''}`);
   for (const m of matches.filter((m) => started(m.start))) {
     const s = sims.get(String(m.id)), t = Date.parse(m.start);
     if (!s) add(`foot:sim:${m.id}`, `Foot : ${name(m)} (${paris(m.start)}) n'a aucune simulation`);
@@ -111,7 +115,7 @@ const started = (start: string) => { const t = now - Date.parse(start); return t
   const next = games.filter((g) => g.state === 'pre' && soon(g.start));
   const ok = await priced('nba', next.map((g) => ({ id: String(g.id), home: g.home.tri, away: g.away.tri, start: g.start })));
   seen.push(`NBA : ${games.length} matchs, ${next.length} à coter (${ok.size} cotés par le service), ${sims.size} simulations`);
-  for (const g of next) if (!ok.has(String(g.id)) && g.odds?.mlHome == null) add(`nba:cote:${g.id}`, `NBA : pas de cote pour ${name(g)} (${paris(g.start)})`);
+  for (const g of next) if (!ok.has(String(g.id)) && g.odds?.mlHome == null) add(`nba:cote:${g.id}`, `NBA : pas de cote pour ${name(g)} (${paris(g.start)})${why.get(`nba:${g.id}`) ?? ''}`);
   for (const g of games.filter((g) => g.state !== 'pre' && started(g.start))) {
     const s = sims.get(`${g.date}_${g.away.tri}@${g.home.tri}`), t = Date.parse(g.start);
     if (!s) add(`nba:sim:${g.id}`, `NBA : ${name(g)} (${paris(g.start)}) n'a aucune simulation`);
@@ -129,7 +133,7 @@ const started = (start: string) => { const t = now - Date.parse(start); return t
   const next = matches.filter((m) => m.live?.state !== 'post' && m.live?.state !== 'in' && soon(m.start));
   const ok = await priced('tennis', next.map((m) => ({ id: String(m.id), home: m.home, away: m.away, start: m.start })));
   seen.push(`tennis : ${matches.length} matchs, ${next.length} à coter (${ok.size} cotés par le service)`);
-  for (const m of next) if (!ok.has(String(m.id)) && !m.odds?.ml) add(`tennis:cote:${m.id}`, `Tennis : pas de cote pour ${name(m)} (${paris(m.start)})`);
+  for (const m of next) if (!ok.has(String(m.id)) && !m.odds?.ml) add(`tennis:cote:${m.id}`, `Tennis : pas de cote pour ${name(m)} (${paris(m.start)})${why.get(`tennis:${m.id}`) ?? ''}`);
   for (const m of matches.filter((m) => started(m.start) && m.live?.ended !== 'walkover')) if (!sims.has(String(m.id))) add(`tennis:sim:${m.id}`, `Tennis : ${name(m)} (${paris(m.start)}) n'a aucune simulation`);
 }
 
@@ -259,7 +263,7 @@ const ESSAI = !!process.env.VEILLE_ESSAI;
 if (ESSAI) add('essai', 'Alerte d’essai du robot de veille (rien à faire : elle disparaît au prochain contrôle)');
 
 // 6. Sources de cotes.
-for (const e of errors) add(`cotes:source:${e.split(' : ')[0]}`, `Cotes : ${e}`);
+for (const [source, reasons] of errors) add(`cotes:source:${source}`, `${source === 'flashscore' ? '' : `${source} : `}${[...reasons].join(' ; ')}`);
 if (credits != null && credits < 40) add('cotes:credits', `The Odds API : plus que ${credits} crédits (secours des cotes NBA)`);
 
 // 7. Tâches planifiées GitHub : deux échecs de suite.
