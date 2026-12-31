@@ -5,5 +5,8 @@
    "first": "2026-12-31T15:55:15.261Z"
   }
  },
- "alerted": []
+ "alerted": [
+  "cotes:source:flashscore"
+ ],
+ "issue": 307
 }
