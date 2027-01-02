@@ -1,9 +1,4 @@
 {
- "problems": {
-  "cotes:source:flashscore": {
-   "msg": "Cotes Flashscore indisponibles : accès refusé par Flashscore (HTTP 403)",
-   "first": "2027-01-02T20:00:14.713Z"
-  }
- },
+ "problems": {},
  "alerted": []
 }
